@@ -26,6 +26,15 @@ The `/apply` form posts to `app/api/apply/route.js`, which validates the submiss
 
 For local development, you can use the `dev` branch on Supabase. If you work directly on the `dev` branch, this should work fine. If you work on a feature branch, you will need to create a new branch on Supabase and update the `SUPABASE_URL` and `SUPABASE_ANON_KEY` environment variables in `.env.local` to point to your branch.
 
+## Reviewer portal
+
+The judge page at `/applications/reviewing/judges` sends a Supabase email OTP
+only after the address matches a row in `public.reviewers`. Configure the
+Supabase Auth email template to display `{{ .Token }}` and set the OTP length to
+six digits. The judge APIs require a verified reviewer and read reviewer
+identity from `public.reviewers`; the browser keeps the access token only in
+memory, so reloading or reopening the page requires verification again.
+
 ## Specifications
 
 - Indentation: `2` space tabs
