@@ -3,6 +3,7 @@
 import { useState } from "react";
 import FieldRenderer from "../field-renderer";
 import { usePortalAccount } from "./account";
+import { APPLICATION_DEADLINE } from "../../lib/deadline";
 import {
   applicationGroups,
   applicationQuestions,
@@ -86,7 +87,7 @@ export default function Application() {
       <h1>Application</h1>
       <p className="portal-intro">
         Complete your application for MakeSB 2027. You can edit your submitted
-        application through November 30. For your application to be considered,
+        application through {APPLICATION_DEADLINE}. For your application to be considered,
         all required fields must be completed. We recommend that you also save
         these responses in another place for safe keeping.
         <br />
@@ -152,7 +153,7 @@ export default function Application() {
           </p>
         )}
         <p>
-          You can edit your submitted application through November 30. For your
+          You can edit your submitted application through {APPLICATION_DEADLINE}. For your
           application to be considered, all required fields must be completed.
           <br />
           <br />
