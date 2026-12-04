@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabase-browser";
-import { ApplyLink } from "./apply-link";
 
 const links = [
   ["about", "About"],
@@ -132,8 +131,6 @@ export function Footer({
     <footer className="site-footer">
       <p> © 2026 MakeSB.com - All Rights Reserved. </p>
       <div className="footer-actions">
-        <ApplyLink />
-        &emsp;&emsp;&emsp;&emsp;
         <a href={sponsorUrl}>Sponsor</a>
       </div>
     </footer>

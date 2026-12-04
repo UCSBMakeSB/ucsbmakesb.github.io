@@ -151,9 +151,7 @@ export default function RecoverPage() {
             <p className="auth-message" role="status">
               No matching application or saved draft was found for this email.
             </p>
-            <p className="auth-footer">
-              <Link href="/apply">Start a new application</Link>
-            </p>
+            <p className="auth-footer">Applications are closed.</p>
           </div>
         )}
 
