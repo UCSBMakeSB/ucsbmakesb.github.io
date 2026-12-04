@@ -6,8 +6,6 @@ import { Schedule } from "../components/schedule";
 import { HomeScrollReset } from "../components/home-scroll-reset";
 
 import Image from "next/image";
-import { ApplyLink } from "../components/apply-link";
-import { APPLICATION_DEADLINE } from "../lib/deadline";
 
 const sponsorUrl =
   "mailto:patrick_liu@ucsb.edu?subject=MakeSB%202027%20Sponsorship";
@@ -55,9 +53,6 @@ export default function HomePage() {
               </nav>
             </div>
             <div className="hero-actions">
-              <ApplyLink className="apply-button">
-                Apply to MakeSB <span aria-hidden="true">↗</span>
-              </ApplyLink>
               <a className="sponsor-link" href={sponsorUrl}>
                 Sponsor MakeSB <span aria-hidden="true">→</span>
               </a>
@@ -81,14 +76,9 @@ export default function HomePage() {
 
         <section className="deadline-banner" aria-label="Application deadline">
           <p>
-            <strong>
-              Application Deadline has been Extended to {APPLICATION_DEADLINE}.
-              Apply Now!
-            </strong>
+            <strong>Applications are closed!</strong>
+            <span>Applicants: check your portal for decisions.</span>
           </p>
-          <ApplyLink className="apply-button">
-            Apply now <span aria-hidden="true">↗</span>
-          </ApplyLink>
         </section>
 
         <section
@@ -291,7 +281,7 @@ export default function HomePage() {
           <div className="page-section-inner">
             <h2 id="contact-title">Apply Here</h2>
             <p className="lead">
-              Applications are due <strong>{APPLICATION_DEADLINE}</strong>.
+              Applications are closed.
             </p>
             <ApplyLink className="apply-button">
               Apply to MakeSB <span aria-hidden="true">↗</span>

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 
 import { useState } from "react";
 import FieldRenderer, { formFields } from "../field-renderer";
@@ -91,8 +90,6 @@ export default function Profile() {
       <h1>Profile</h1>
       <p className="portal-intro">
         View and update the information on your applicant profile.
-        <br /><br />
-        If you're trying to open a new application for someone else, log out and visit the <Link href="/apply">Apply</Link> page.
       </p>
       <form className="portal-profile-form" onSubmit={submit}>
         {profileGroups.map((group) => (

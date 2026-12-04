@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getSupabaseBrowser } from "../../lib/supabase-browser";
 
@@ -164,9 +163,6 @@ export default function LoginPage() {
           >
             {resetMode ? "Back to sign in" : "Forgot your password?"}
           </button>
-        </p>
-        <p className="auth-footer">
-          Need an account? <Link href="/apply">Start your application</Link>
         </p>
       </section>
     </main>

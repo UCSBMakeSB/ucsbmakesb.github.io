@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { APPLICATION_DEADLINE } from "../lib/deadline";
 
 const questions = [
   [
@@ -50,7 +49,7 @@ const questions = [
   ],
   [
     "When will I hear back about my application?",
-    `Applications close ${APPLICATION_DEADLINE}. Decisions (accepted, waitlisted, or not accepted) go out on a rolling basis over the following few weeks.`,
+    "Applications are closed. Decisions (accepted, waitlisted, or not accepted) go out on a rolling basis over the following few weeks.",
   ],
   [
     "What if I'm waitlisted?",
