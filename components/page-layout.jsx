@@ -120,7 +120,6 @@ export function Header({ fixed = false }) {
         >
           {isAuthenticated ? "Access Portal" : "Portal Login"}
         </Link>
-        <ApplyLink className="header-apply" />
       </div>
     </header>
   );
