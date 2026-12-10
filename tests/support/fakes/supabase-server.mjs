@@ -1,11 +1,16 @@
 // Fake of lib/supabase-server.js. Same exports, backed by the in-memory db.
 import { createAdminClient, db, publicUser } from "./db.mjs";
+import { createClient } from "./supabase-js.mjs";
 
 let admin;
 
 export function getSupabaseAdmin() {
   admin ??= createAdminClient();
   return admin;
+}
+
+export function getSupabaseReviewerAuthClient() {
+  return createClient();
 }
 
 export async function getSupabaseServer() {

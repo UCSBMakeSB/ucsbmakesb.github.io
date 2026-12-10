@@ -1,6 +1,6 @@
 // Fake of @supabase/supabase-js for the routes that talk to Supabase Auth
 // directly (password-reset, settings). Only the auth surface they use exists.
-import { db, publicUser } from "./db.mjs";
+import { addUser, db, publicUser } from "./db.mjs";
 
 export function createClient() {
   let sessionUser = null;
@@ -76,11 +76,48 @@ export function createClient() {
       },
 
       async signInWithOtp({ email, options = {} }) {
+        const normalizedEmail = email.toLowerCase();
         db.otpRequests.push({
-          email: email.toLowerCase(),
+          email: normalizedEmail,
           redirectTo: options.emailRedirectTo,
         });
+        const user = [...db.users.values()].find(
+          (candidate) => candidate.email === normalizedEmail,
+        );
+        if (!user && options.shouldCreateUser !== false) {
+          addUser({ email: normalizedEmail, confirmed: false });
+        }
         return { data: {}, error: null };
+      },
+
+      async verifyOtp({ email, token, type }) {
+        const normalizedEmail = email.toLowerCase();
+        const user = [...db.users.values()].find(
+          (candidate) => candidate.email === normalizedEmail,
+        );
+        const codeWasSent = db.otpRequests.some(
+          (request) => request.email === normalizedEmail,
+        );
+        if (type !== "email" || token !== "123456" || !user || !codeWasSent) {
+          return {
+            data: { user: null, session: null },
+            error: { message: "Invalid or expired OTP", code: "otp_expired" },
+          };
+        }
+
+        user.email_confirmed_at ??= new Date().toISOString();
+        const accessToken = `access-token-${user.id}`;
+        db.accessTokens.set(accessToken, user.id);
+        return {
+          data: {
+            user: publicUser(user),
+            session: {
+              access_token: accessToken,
+              refresh_token: `refresh-token-${user.id}`,
+            },
+          },
+          error: null,
+        };
       },
     },
   };

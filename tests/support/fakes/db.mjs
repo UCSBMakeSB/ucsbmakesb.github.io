@@ -7,13 +7,20 @@
 import { randomUUID } from "node:crypto";
 
 export const db = {
-  tables: { applications: [], application_drafts: [] },
+  tables: {
+    applications: [],
+    application_drafts: [],
+    decisions: [],
+    reviewers: [],
+  },
   storage: new Map(), // "bucket/path" -> { contentType, size }
   users: new Map(), // id -> { id, email, password, email_confirmed_at }
+  accessTokens: new Map(), // access token -> auth user ID
   currentUserId: null,
   codes: new Map(), // auth code -> { userId } | { error }
   rateLimited: new Set(), // limiter names that currently deny
   failures: new Map(), // "table.op" -> error (consumed once)
+  queries: [],
   calls: [], // log of side effects worth asserting on
   emailChanges: [],
   resetRequests: [],
@@ -25,12 +32,16 @@ export const db = {
 export function resetDb() {
   db.tables.applications.length = 0;
   db.tables.application_drafts.length = 0;
+  db.tables.decisions.length = 0;
+  db.tables.reviewers.length = 0;
   db.storage.clear();
   db.users.clear();
+  db.accessTokens.clear();
   db.currentUserId = null;
   db.codes.clear();
   db.rateLimited.clear();
   db.failures.clear();
+  db.queries.length = 0;
   db.calls.length = 0;
   db.emailChanges.length = 0;
   db.resetRequests.length = 0;
@@ -56,15 +67,42 @@ export function addUser({
   password = "Correct-Horse-9!",
   confirmed = true,
   id = randomUUID(),
+  user_metadata = {},
 } = {}) {
   const user = {
     id,
     email: email.toLowerCase(),
     password,
     email_confirmed_at: confirmed ? new Date().toISOString() : null,
+    user_metadata,
   };
   db.users.set(id, user);
   return user;
+}
+
+export function addReviewer({
+  id = randomUUID(),
+  name = "Judge One",
+  email = "judge@ucsb.edu",
+  applicant_range_start = null,
+  applicant_range_end = null,
+  complete = false,
+} = {}) {
+  const reviewer = {
+    id,
+    name,
+    email: email.toLowerCase(),
+    applicant_range_start,
+    applicant_range_end,
+    complete,
+  };
+  db.tables.reviewers.push(reviewer);
+  return reviewer;
+}
+
+export function addAccessToken(user, token = `access-token-${user.id}`) {
+  db.accessTokens.set(token, user.id);
+  return token;
 }
 
 export function signInAs(user) {
@@ -173,6 +211,7 @@ class Query {
     this.cols = "*";
     this.sort = null;
     this.max = null;
+    this.rangeBounds = null;
     this.mode = "many";
     this.returning = false;
   }
@@ -189,6 +228,11 @@ class Query {
   }
   update(payload) {
     this.op = "update";
+    this.payload = payload;
+    return this;
+  }
+  upsert(payload) {
+    this.op = "upsert";
     this.payload = payload;
     return this;
   }
@@ -225,6 +269,10 @@ class Query {
     this.max = count;
     return this;
   }
+  range(from, to) {
+    this.rangeBounds = { from, to };
+    return this;
+  }
   maybeSingle() {
     this.mode = "maybe";
     return this;
@@ -251,6 +299,7 @@ class Query {
   }
 
   execute() {
+    db.queries.push({ table: this.table, op: this.op });
     const failure = takeFailure(`${this.table}.${this.op}`);
     if (failure) return { data: null, error: failure };
 
@@ -287,6 +336,21 @@ class Query {
         }
       }
       for (const row of affected) Object.assign(row, structuredClone(this.payload));
+    } else if (this.op === "upsert") {
+      affected = [];
+      for (const input of Array.isArray(this.payload) ? this.payload : [this.payload]) {
+        const existing = rows.find(
+          (row) => row.application_id === input.application_id,
+        );
+        if (existing) {
+          Object.assign(existing, structuredClone(input));
+          affected.push(existing);
+        } else {
+          const row = structuredClone(input);
+          rows.push(row);
+          affected.push(row);
+        }
+      }
     } else if (this.op === "delete") {
       affected = matches();
       for (const row of affected) rows.splice(rows.indexOf(row), 1);
@@ -300,7 +364,14 @@ class Query {
         a[column] < b[column] ? (ascending ? -1 : 1) : a[column] > b[column] ? (ascending ? 1 : -1) : 0,
       );
     }
-    if (this.max != null) affected = affected.slice(0, this.max);
+    if (this.rangeBounds) {
+      affected = affected.slice(
+        this.rangeBounds.from,
+        this.rangeBounds.to + 1,
+      );
+    } else if (this.max != null) {
+      affected = affected.slice(0, this.max);
+    }
 
     const wantsRows = this.op === "select" || this.returning;
     if (!wantsRows) return { data: null, error: null };
@@ -363,6 +434,13 @@ export function createAdminClient() {
     from: (table) => new Query(table),
     storage: { from: storageBucket },
     auth: {
+      async getUser(token) {
+        const userId = db.accessTokens.get(token);
+        const user = userId ? db.users.get(userId) : null;
+        return user
+          ? { data: { user: publicUser(user) }, error: null }
+          : { data: { user: null }, error: { message: "Invalid JWT" } };
+      },
       admin: {
         async listUsers({ page = 1, perPage = 50 } = {}) {
           const users = [...db.users.values()].sort((a, b) => a.email.localeCompare(b.email));
@@ -388,6 +466,11 @@ export function createAdminClient() {
 
 export function publicUser(user) {
   return user
-    ? { id: user.id, email: user.email, email_confirmed_at: user.email_confirmed_at }
+    ? {
+        id: user.id,
+        email: user.email,
+        email_confirmed_at: user.email_confirmed_at,
+        user_metadata: user.user_metadata,
+      }
     : null;
 }
