@@ -547,6 +547,16 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 
+.portal-main .portal-closed-banner {
+  width: min(760px, 100%);
+  box-sizing: border-box;
+  margin: 24px 0;
+  padding: 14px 20px;
+  background: var(--panel);
+  border: 1px solid rgba(255, 250, 240, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
 .portal-main h1 {
   font-family: var(--serif);
   font-weight: 400;

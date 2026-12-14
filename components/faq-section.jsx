@@ -49,7 +49,7 @@ const questions = [
   ],
   [
     "When will I hear back about my application?",
-    "Applications close November 30. Decisions (accepted, waitlisted, or not accepted) go out on a rolling basis over the following few weeks.",
+    "Applications are closed. Decisions (accepted, waitlisted, or not accepted) go out on a rolling basis over the following few weeks.",
   ],
   [
     "What if I'm waitlisted?",

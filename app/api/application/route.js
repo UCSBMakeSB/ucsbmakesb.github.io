@@ -6,6 +6,10 @@ import {
   getResumeExtension,
   validateResume,
 } from "../../../lib/application-validation";
+import {
+  APPLICATIONS_CLOSED_MESSAGE,
+  APPLICATIONS_OPEN,
+} from "../../../lib/application-status";
 
 export const runtime = "nodejs";
 
@@ -102,6 +106,16 @@ export async function PATCH(request) {
     formData = await request.formData();
   } catch {
     return NextResponse.json({ error: "Invalid multipart form data." }, { status: 400 });
+  }
+
+  // Applications are closed: refuse any change to the eight questions, even an
+  // unchanged or blank value. Other application data (resume, waiver) and the
+  // profile routes are unaffected.
+  if (!APPLICATIONS_OPEN && QUESTION_FIELDS.some((field) => formData.has(field))) {
+    return NextResponse.json(
+      { error: APPLICATIONS_CLOSED_MESSAGE },
+      { status: 403 },
+    );
   }
 
   const updates = {};
