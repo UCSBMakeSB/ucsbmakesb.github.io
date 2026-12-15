@@ -19,8 +19,8 @@ const pages = [
     href: "/portal/profile",
   },
   {
-    title: "Application",
-    href: "/portal/application",
+    title: "Decision",
+    href: "/portal/decision",
   },
   {
     title: "Account settings",

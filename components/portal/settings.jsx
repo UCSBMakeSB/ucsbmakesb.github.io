@@ -177,7 +177,6 @@ export function AccountSettings() {
 
   return (
     <main id="account-main" className="portal-main">
-      <p className="portal-eyebrow">MakeSB 2027 / Your account</p>
       <h1>Account settings</h1>
       <p className="portal-intro">
         Update your personal details, email, and password.

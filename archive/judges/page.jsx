@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import ApplicantViewer from "../../../../components/reviewing/applicant-viewer";
-import ApplicantPicker from "../../../../components/reviewing/applicant-picker";
-import ReviewerLogin from "../../../../components/reviewing/reviewer-login";
+import ApplicantViewer from "../../components/reviewing/applicant-viewer";
+import ApplicantPicker from "../../components/reviewing/applicant-picker";
+import ReviewerLogin from "../../components/reviewing/reviewer-login";
 
 function decisionDraftFor(application, savedDecision = null) {
   return {

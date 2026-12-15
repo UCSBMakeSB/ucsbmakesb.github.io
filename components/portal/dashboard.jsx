@@ -56,7 +56,6 @@ export function Dashboard() {
         aria-labelledby="countdown-heading"
       >
         <div className="portal-countdown-overlay">
-          <p className="portal-eyebrow">MakeSB 2027</p>
           <h1 id="countdown-heading">Until we make together</h1>
           <p className="portal-countdown-date">
             January 15, 2027 · 7:00 PM Pacific
@@ -73,7 +72,7 @@ export function Dashboard() {
           </div>
         </div>
       </section>
-      <h1 className="portal-duedate-banner">Applications are closed. Watch here for decisions!</h1>
+      {/* <h1 className="portal-duedate-banner">Applications are closed. Watch here for decisions!</h1> */}
       <PortalTimeline />
     </main>
   );

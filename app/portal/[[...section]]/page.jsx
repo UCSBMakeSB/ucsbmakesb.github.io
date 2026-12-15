@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 const pageTitles = {
   profile: "Profile | MakeSB",
   application: "Application | MakeSB",
+  decision: "Decision | MakeSB",
   settings: "Account settings | MakeSB",
 };
 

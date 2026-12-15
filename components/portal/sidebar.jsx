@@ -34,7 +34,6 @@ export function PortalSidebar({ pages }) {
   return (
     <aside className="portal-sidebar" aria-label="Portal navigation">
       <div>
-        <p className="portal-eyebrow">Hacker portal</p>
         <nav>
           {pages.map((page) => {
             const isSelected = pathname === page.href;

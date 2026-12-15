@@ -86,7 +86,6 @@ export default function Profile() {
 
   return (
     <main id="account-main" className="portal-main portal-profile">
-      <p className="portal-eyebrow">MakeSB 2027 / Your account</p>
       <h1>Profile</h1>
       <p className="portal-intro">
         View and update the information on your applicant profile.

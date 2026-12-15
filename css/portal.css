@@ -55,7 +55,6 @@
 .portal-brand-text,
 .portal-event,
 .portal-help,
-.portal-eyebrow,
 .portal-back-link {
   font-family: var(--mono);
   font-size: 11px;
@@ -126,12 +125,6 @@
   color: #ffbdac;
   font-size: 0.75rem;
   line-height: 1.5;
-}
-.portal-eyebrow {
-  text-transform: uppercase;
-  color: #c4becf;
-  margin: 0 0 22px;
-  line-height: 1.8;
 }
 .portal-nav-link {
   display: flex;
@@ -226,11 +219,6 @@
     transform: translateX(100%);
   }
 }
-.portal-skeleton-eyebrow {
-  width: 150px;
-  height: 12px;
-  margin: 0 0 18px;
-}
 .portal-skeleton-title {
   width: min(330px, 70%);
   height: 58px;
@@ -289,10 +277,6 @@
   padding: clamp(32px, 6vw, 72px) 24px;
   text-align: center;
   background: rgba(11, 25, 48, 0.66);
-}
-.portal-countdown-overlay .portal-eyebrow {
-  margin-bottom: 12px;
-  color: var(--sun);
 }
 .portal-countdown-overlay h1 {
   margin-bottom: 12px;
@@ -555,6 +539,235 @@
   background: var(--panel);
   border: 1px solid rgba(255, 250, 240, 0.28);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.portal-decision {
+  min-height: calc(100vh - var(--portal-header-height));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background:
+    linear-gradient(rgba(11, 25, 48, 0.28), rgba(11, 25, 48, 0.7)),
+    url("/assets/homepage.png") center / cover;
+}
+.decision-card {
+  --decision-card-padding: clamp(32px, 6vw, 52px);
+  position: relative;
+  width: min(460px, 100%);
+  min-height: calc(
+    var(--decision-card-padding) + var(--decision-card-padding) +
+      clamp(92px, 17.24vw, 136px) + 78px
+  );
+  box-sizing: border-box;
+  padding: var(--decision-card-padding);
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.38);
+  border: 1px solid rgba(255, 250, 240, 0.34);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(8px);
+}
+.decision-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: clamp(150px, 28vw, 220px);
+  height: auto;
+  object-fit: contain;
+  transform: translate(-45%, -50%);
+  transition: transform 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.decision-card-ready .decision-logo {
+  transform: translate(-45%, calc(-50% - clamp(36px, 8vw, 48px)));
+}
+.decision-card-result-ready .decision-logo {
+  position: relative;
+  top: auto;
+  left: auto;
+  flex: 0 0 auto;
+  transform: translate(5%, -8px);
+}
+.decision-card-result-ready {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+.decision-wave-reveal {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.decision-wave-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  color: rgba(39, 114, 173, 0.88);
+  background: currentColor;
+  transform: translateY(calc(-100% - 120px));
+  animation: decision-wave-sweep 5s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+.decision-wave-layer svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 120px;
+  fill: currentColor;
+}
+.decision-wave-edge-back {
+  top: -120px;
+}
+.decision-wave-edge-front {
+  bottom: -120px;
+}
+.decision-wave-middle {
+  color: rgba(56, 151, 204, 0.84);
+  animation-delay: 80ms;
+}
+.decision-wave-front {
+  color: rgba(97, 185, 222, 0.86);
+  animation-delay: 160ms;
+}
+.decision-wave-trail {
+  color: rgba(174, 218, 237, 0.82);
+  animation-delay: 240ms;
+}
+@keyframes decision-wave-sweep {
+  to {
+    transform: translateY(calc(100vh + 120px));
+  }
+}
+.decision-card .decision-reveal-button {
+  position: absolute;
+  top: calc(50% + 44px);
+  left: 50%;
+  width: auto;
+  max-width: calc(100% - 48px);
+  transform: translateX(-50%);
+  animation: decision-reveal-appear 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes decision-reveal-appear {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+.decision-card-message {
+  position: absolute;
+  top: calc(50% + 44px);
+  left: 50%;
+  width: calc(100% - 48px);
+  transform: translateX(-50%);
+}
+.decision-result {
+  display: grid;
+  width: clamp(100px, 16vw, 130px);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  place-items: center;
+  line-height: 0;
+  border: 4px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+}
+.decision-result-accepted {
+  color: #42d879;
+}
+.decision-result-waitlisted {
+  color: var(--sun);
+}
+.decision-result svg {
+  display: block;
+  width: 62%;
+  height: auto;
+  overflow: visible;
+  animation: decision-mark-appear 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.decision-outcome {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.decision-outcome-message {
+  max-width: 42ch;
+  margin: 0;
+  color: #e0dce6;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.decision-result-accepted path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: decision-check-draw 700ms ease-out 150ms forwards;
+}
+.decision-result-waitlisted line {
+  stroke: currentColor;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transform: scaleX(0);
+  transform-origin: center;
+  animation: decision-line-reveal 500ms ease-out 150ms forwards;
+}
+@keyframes decision-mark-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes decision-check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes decision-line-reveal {
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .decision-wave-layer {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+  .decision-reveal-button,
+  .decision-result svg {
+    animation-duration: 1ms;
+  }
+  .decision-logo {
+    transition-duration: 1ms;
+  }
+  .decision-result-accepted path {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+    stroke-dashoffset: 0;
+  }
+  .decision-result-waitlisted line {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+    transform: scaleX(1);
+  }
 }
 
 .portal-main h1 {
@@ -948,7 +1161,6 @@
     border-bottom: 1px solid #344054;
     padding: 14px 20px;
   }
-  .portal-sidebar > div > .portal-eyebrow,
   .portal-back-link,
   .portal-identity {
     display: none;
