@@ -670,6 +670,26 @@
   width: calc(100% - 48px);
   transform: translateX(-50%);
 }
+.decision-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.decision-loading-spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 2px solid rgba(255, 250, 240, 0.3);
+  border-top-color: var(--sun);
+  border-radius: 50%;
+  animation: decision-loading-spin 800ms linear infinite;
+}
+@keyframes decision-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .decision-result {
   display: grid;
   width: clamp(100px, 16vw, 130px);
@@ -707,6 +727,146 @@
   color: #e0dce6;
   font-size: 15px;
   line-height: 1.65;
+}
+.decision-accept-button,
+.decision-next-steps-button,
+.decision-accept-actions button {
+  text-transform: none;
+}
+.decision-acceptance-hero {
+  display: grid;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 16px;
+  padding: 18px;
+  border-left: 4px solid #42d879;
+  background: rgba(66, 216, 121, 0.1);
+  text-align: left;
+}
+.decision-acceptance-hero p {
+  margin: 0;
+  color: #e0dce6;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.decision-accept-dialog {
+  width: min(520px, calc(100% - 32px));
+  max-height: min(80vh, 640px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: clamp(24px, 5vw, 36px);
+  border: 1px solid rgba(255, 250, 240, 0.34);
+  background: #0b1930;
+  color: #fffaf0;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.decision-accept-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+.decision-accept-dialog h2 {
+  margin: 0 0 18px;
+  color: #fffaf0;
+  font-family: var(--serif);
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 400;
+  line-height: 1.2;
+}
+.decision-accept-dialog > p {
+  margin: 0;
+  color: #e0dce6;
+  font-size: 15px;
+  line-height: 1.7;
+  text-align: left;
+}
+.decision-accept-dialog a {
+  color: var(--sun);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.decision-next-steps-dialog {
+  position: relative;
+  width: min(920px, calc(100% - 32px));
+  height: min(84vh, 880px);
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: clamp(32px, 7vw, 72px);
+  overflow: auto;
+  border: 1px solid rgba(255, 250, 240, 0.34);
+  background: #0b1930;
+  color: #fffaf0;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.decision-next-steps-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.76);
+}
+.decision-next-steps-dialog h2 {
+  margin: 48px 0 24px;
+  color: #fffaf0;
+  font-family: var(--serif);
+  font-size: clamp(32px, 6vw, 52px);
+  font-weight: 400;
+  line-height: 1.2;
+}
+.decision-next-steps-dialog p {
+  max-width: 680px;
+  margin: 0;
+  color: #e0dce6;
+  font-size: clamp(16px, 2vw, 20px);
+  line-height: 1.7;
+  text-align: left;
+}
+.decision-next-steps-dialog a {
+  color: var(--sun);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.decision-next-steps-close {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 250, 240, 0.45);
+  background: transparent;
+  color: #fffaf0;
+  font: inherit;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+.decision-next-steps-close:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+}
+.decision-accept-dialog .decision-accept-error {
+  margin-top: 16px;
+}
+.decision-accept-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 28px;
+}
+.decision-accept-actions form {
+  display: flex;
+  margin: 0;
+}
+.decision-accept-actions .portal-button {
+  width: auto;
+  min-height: 54px;
+  padding: 14px 28px;
+  font-size: 14px;
+}
+.decision-accept-wait {
+  border: 1px solid #fffaf0;
+  background: transparent;
+  color: #fffaf0;
+}
+.decision-accept-wait:hover {
+  border-color: #fffaf0;
+  background: rgba(255, 250, 240, 0.1);
+  color: #fffaf0;
 }
 .decision-result-accepted path {
   fill: none;
@@ -752,7 +912,8 @@
     animation-delay: 0ms;
   }
   .decision-reveal-button,
-  .decision-result svg {
+  .decision-result svg,
+  .decision-loading-spinner {
     animation-duration: 1ms;
   }
   .decision-logo {

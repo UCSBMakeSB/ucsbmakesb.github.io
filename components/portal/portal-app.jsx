@@ -7,6 +7,7 @@ import Application from "./application";
 import { AccountSettings } from "./settings";
 import Profile from "./profile";
 import Decision from "./decision";
+import { getPortalDecision } from "./decision-cache";
 
 const views = {
   "/portal": Dashboard,
@@ -33,6 +34,12 @@ export function PortalApp() {
     decision: null,
     error: "",
     firstName: "",
+    waitlisted: false,
+    participant: false,
+    waitlistStatus: "idle",
+    waitlistError: "",
+    acceptStatus: "idle",
+    acceptError: "",
   });
   const decisionRequested = useRef(false);
 
@@ -48,16 +55,17 @@ export function PortalApp() {
       decision: null,
       error: "",
       firstName: "",
+      waitlisted: false,
+      participant: false,
+      waitlistStatus: "idle",
+      waitlistError: "",
+      acceptStatus: "idle",
+      acceptError: "",
     });
 
     async function loadDecision() {
       try {
-        const response = await fetch("/api/decision", { cache: "no-store" });
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Couldn't load your decision.");
-        }
+        const data = await getPortalDecision();
         if (
           !data ||
           typeof data !== "object" ||
@@ -65,6 +73,8 @@ export function PortalApp() {
           !("decision" in data) ||
           typeof data.firstName !== "string" ||
           !data.firstName.trim() ||
+          typeof data.waitlisted !== "boolean" ||
+          typeof data.participant !== "boolean" ||
           (data.decision !== null &&
             (typeof data.decision !== "object" || Array.isArray(data.decision)))
         ) {
@@ -76,6 +86,12 @@ export function PortalApp() {
           decision: data.decision,
           error: "",
           firstName: data.firstName.trim(),
+          waitlisted: data.waitlisted,
+          participant: data.participant,
+          waitlistStatus: data.waitlisted ? "joined" : "idle",
+          waitlistError: "",
+          acceptStatus: "idle",
+          acceptError: "",
         });
       } catch (loadError) {
         console.error("Decision lookup failed:", loadError);
@@ -87,6 +103,12 @@ export function PortalApp() {
               ? loadError.message
               : "Couldn't load your decision.",
           firstName: "",
+          waitlisted: false,
+          participant: false,
+          waitlistStatus: "idle",
+          waitlistError: "",
+          acceptStatus: "idle",
+          acceptError: "",
         });
       }
     }
@@ -94,13 +116,107 @@ export function PortalApp() {
     loadDecision();
   }, [pathname]);
 
+  async function joinWaitlist() {
+    setDecisionState((current) => ({
+      ...current,
+      waitlistStatus: "joining",
+      waitlistError: "",
+    }));
+
+    try {
+      const response = await fetch("/api/decision", {
+        method: "POST",
+        cache: "no-store",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Couldn't join the waitlist.");
+      }
+      if (
+        !data ||
+        typeof data !== "object" ||
+        typeof data.waitlisted !== "boolean" ||
+        typeof data.participant !== "boolean"
+      ) {
+        throw new Error("The waitlist response was invalid.");
+      }
+
+      setDecisionState((current) => ({
+        ...current,
+        waitlisted: data.waitlisted,
+        participant: data.participant,
+        waitlistStatus: data.waitlisted ? "joined" : "idle",
+        waitlistError: "",
+      }));
+    } catch (joinError) {
+      console.error("Waitlist join failed:", joinError);
+      setDecisionState((current) => ({
+        ...current,
+        waitlistStatus: "error",
+        waitlistError:
+          joinError instanceof Error
+            ? joinError.message
+            : "Couldn't join the waitlist.",
+      }));
+    }
+  }
+
+  async function acceptDecision() {
+    setDecisionState((current) => ({
+      ...current,
+      acceptStatus: "accepting",
+      acceptError: "",
+    }));
+
+    try {
+      const response = await fetch("/api/decision/accept", {
+        method: "POST",
+        cache: "no-store",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Couldn't accept your decision.");
+      }
+      if (!data || typeof data !== "object" || data.participant !== true) {
+        throw new Error("The participant response was invalid.");
+      }
+
+      setDecisionState((current) => ({
+        ...current,
+        participant: true,
+        acceptStatus: "accepted",
+        acceptError: "",
+      }));
+      return true;
+    } catch (acceptError) {
+      console.error("Participant acceptance failed:", acceptError);
+      setDecisionState((current) => ({
+        ...current,
+        acceptStatus: "error",
+        acceptError:
+          acceptError instanceof Error
+            ? acceptError.message
+            : "Couldn't accept your decision.",
+      }));
+      return false;
+    }
+  }
+
   return (
     <div
       key={pathname}
       className={isDecisionPage ? undefined : "portal-page-transition"}
     >
       <View
-        {...(pathname === "/portal/decision" ? { decisionState } : {})}
+        {...(pathname === "/portal/decision"
+          ? {
+              decisionState,
+              onJoinWaitlist: joinWaitlist,
+              onAcceptDecision: acceptDecision,
+            }
+          : {})}
       />
     </div>
   );

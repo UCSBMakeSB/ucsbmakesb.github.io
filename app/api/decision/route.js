@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, getSupabaseServer } from "../../../lib/supabase-server";
 
@@ -5,7 +6,7 @@ export const runtime = "nodejs";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
-export async function GET() {
+async function getApplicantContext() {
   const supabaseServer = await getSupabaseServer();
   const {
     data: { user },
@@ -13,10 +14,12 @@ export async function GET() {
   } = await supabaseServer.auth.getUser();
 
   if (authError || !user) {
-    return NextResponse.json(
-      { error: "You must be signed in." },
-      { status: 401, headers: NO_STORE_HEADERS },
-    );
+    return {
+      response: NextResponse.json(
+        { error: "You must be signed in." },
+        { status: 401, headers: NO_STORE_HEADERS },
+      ),
+    };
   }
 
   const supabase = getSupabaseAdmin();
@@ -28,17 +31,55 @@ export async function GET() {
 
   if (applicationError) {
     console.error("Decision application lookup failed:", applicationError);
-    return NextResponse.json(
-      { error: "Couldn't load your decision." },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    return {
+      response: NextResponse.json(
+        { error: "Couldn't load your decision." },
+        { status: 500, headers: NO_STORE_HEADERS },
+      ),
+    };
   }
   if (!application) {
-    return NextResponse.json(
-      { error: "Application not found." },
-      { status: 404, headers: NO_STORE_HEADERS },
-    );
+    return {
+      response: NextResponse.json(
+        { error: "Application not found." },
+        { status: 404, headers: NO_STORE_HEADERS },
+      ),
+    };
   }
+
+  return { supabase, user, application };
+}
+
+async function getMembership(supabase, applicationId) {
+  const [waitlistResult, participantResult] = await Promise.all([
+    supabase
+      .from("waitlist")
+      .select("application_id")
+      .eq("application_id", applicationId)
+      .maybeSingle(),
+    supabase
+      .from("participants")
+      .select("id")
+      .eq("id", applicationId)
+      .maybeSingle(),
+  ]);
+
+  if (waitlistResult.error || participantResult.error) {
+    const error = waitlistResult.error || participantResult.error;
+    console.error("Decision membership lookup failed:", error);
+    return { error };
+  }
+
+  return {
+    waitlisted: Boolean(waitlistResult.data),
+    participant: Boolean(participantResult.data),
+  };
+}
+
+export async function GET() {
+  const context = await getApplicantContext();
+  if (context.response) return context.response;
+  const { supabase, user, application } = context;
 
   const { data: decision, error: decisionError } = await supabase
     .from("decisions")
@@ -55,8 +96,119 @@ export async function GET() {
     );
   }
 
+  const membership = await getMembership(supabase, application.id);
+  if (membership.error) {
+    return NextResponse.json(
+      { error: "Couldn't load your decision." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+
   return NextResponse.json(
-    { decision, firstName: application.preferred_first_name },
+    {
+      decision,
+      firstName: application.preferred_first_name,
+      waitlisted: membership.waitlisted,
+      participant: membership.participant,
+    },
     { headers: NO_STORE_HEADERS },
+  );
+}
+
+export async function POST() {
+  const context = await getApplicantContext();
+  if (context.response) return context.response;
+  const { supabase, user, application } = context;
+
+  const { data: decision, error: decisionError } = await supabase
+    .from("decisions")
+    .select("reviewed,accepted")
+    .eq("application_id", application.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (decisionError) {
+    console.error("Waitlist eligibility lookup failed:", decisionError);
+    return NextResponse.json(
+      { error: "Couldn't join the waitlist." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+  if (decision?.reviewed !== true || decision.accepted !== false) {
+    return NextResponse.json(
+      { error: "You aren't currently eligible to join the waitlist." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const membership = await getMembership(supabase, application.id);
+  if (membership.error) {
+    return NextResponse.json(
+      { error: "Couldn't join the waitlist." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+  if (membership.participant) {
+    return NextResponse.json(
+      { waitlisted: false, participant: true },
+      { headers: NO_STORE_HEADERS },
+    );
+  }
+  if (membership.waitlisted) {
+    return NextResponse.json(
+      { waitlisted: true, participant: false },
+      { headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const joinedAt = new Date().toISOString();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { error: insertError } = await supabase.from("waitlist").insert({
+      application_id: application.id,
+      joined_at: joinedAt,
+      rank: randomInt(1, 2_147_483_648),
+    });
+
+    if (!insertError) {
+      return NextResponse.json(
+        { waitlisted: true, participant: false },
+        { status: 201, headers: NO_STORE_HEADERS },
+      );
+    }
+
+    if (insertError.code === "23505") {
+      const { data: existingEntry, error: lookupError } = await supabase
+        .from("waitlist")
+        .select("application_id")
+        .eq("application_id", application.id)
+        .maybeSingle();
+
+      if (lookupError) {
+        console.error("Waitlist entry lookup failed:", lookupError);
+        return NextResponse.json(
+          { error: "Couldn't join the waitlist." },
+          { status: 500, headers: NO_STORE_HEADERS },
+        );
+      }
+      if (existingEntry) {
+        return NextResponse.json(
+          { waitlisted: true, participant: false },
+          { headers: NO_STORE_HEADERS },
+        );
+      }
+      continue;
+    }
+
+    console.error("Waitlist insert failed:", insertError);
+    return NextResponse.json(
+      { error: "Couldn't join the waitlist." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  console.error("Waitlist insert failed after repeated rank conflicts.");
+  return NextResponse.json(
+    { error: "Couldn't join the waitlist. Please try again." },
+    { status: 500, headers: NO_STORE_HEADERS },
   );
 }

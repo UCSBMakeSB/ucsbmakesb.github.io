@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { prefetchPortalDecision } from "./decision-cache";
 
 export function usePortalPath() {
   const pathname = usePathname();
@@ -8,6 +9,10 @@ export function usePortalPath() {
 }
 
 export function PortalNavLink({ href, children, ...props }) {
+  function prefetchDecision() {
+    if (href === "/portal/decision") prefetchPortalDecision();
+  }
+
   function handleClick(event) {
     if (
       event.defaultPrevented ||
@@ -20,12 +25,19 @@ export function PortalNavLink({ href, children, ...props }) {
       return;
     }
 
+    prefetchDecision();
     event.preventDefault();
     window.history.pushState({}, "", href);
   }
 
   return (
-    <a href={href} onClick={handleClick} {...props}>
+    <a
+      href={href}
+      onClick={handleClick}
+      onMouseEnter={prefetchDecision}
+      onFocus={prefetchDecision}
+      {...props}
+    >
       {children}
     </a>
   );

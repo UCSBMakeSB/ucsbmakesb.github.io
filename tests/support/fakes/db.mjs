@@ -11,6 +11,8 @@ export const db = {
     applications: [],
     application_drafts: [],
     decisions: [],
+    participants: [],
+    waitlist: [],
     reviewers: [],
   },
   storage: new Map(), // "bucket/path" -> { contentType, size }
@@ -33,6 +35,8 @@ export function resetDb() {
   db.tables.applications.length = 0;
   db.tables.application_drafts.length = 0;
   db.tables.decisions.length = 0;
+  db.tables.participants.length = 0;
+  db.tables.waitlist.length = 0;
   db.tables.reviewers.length = 0;
   db.storage.clear();
   db.users.clear();
@@ -194,11 +198,22 @@ const UNIQUE_VIOLATION = {
 };
 
 function violatesUnique(table, candidate, ignoreRow) {
-  if (table !== "applications") return false;
-  return db.tables.applications.some((row) => {
+  const rows = db.tables[table];
+  if (!rows) return false;
+  return rows.some((row) => {
     if (row === ignoreRow) return false;
-    if (row.email?.toLowerCase() === candidate.email?.toLowerCase()) return true;
-    if (candidate.user_id && row.user_id === candidate.user_id) return true;
+    if (table === "applications") {
+      if (row.email?.toLowerCase() === candidate.email?.toLowerCase()) return true;
+      if (candidate.user_id && row.user_id === candidate.user_id) return true;
+    }
+    if (table === "waitlist") {
+      if (row.application_id === candidate.application_id) return true;
+      if (row.rank === candidate.rank) return true;
+    }
+    if (table === "participants") {
+      if (row.id === candidate.id) return true;
+      if (candidate.user_id && row.user_id === candidate.user_id) return true;
+    }
     return false;
   });
 }
@@ -310,15 +325,25 @@ class Query {
     if (this.op === "insert") {
       affected = [];
       for (const input of Array.isArray(this.payload) ? this.payload : [this.payload]) {
+        const rowDefaults =
+          this.table === "participants"
+            ? { accepted_at: new Date().toISOString() }
+            : this.table === "waitlist"
+              ? { joined_at: new Date().toISOString() }
+              : {
+                  id: randomUUID(),
+                  created_at: new Date().toISOString(),
+                  ...(this.table === "application_drafts"
+                    ? {
+                      expires_at: new Date(
+                        Date.now() + 30 * 60 * 1000,
+                      ).toISOString(),
+                      claimed_at: null,
+                    }
+                    : { user_id: null }),
+                };
         const row = {
-          id: randomUUID(),
-          created_at: new Date().toISOString(),
-          ...(this.table === "application_drafts"
-            ? {
-                expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-                claimed_at: null,
-              }
-            : { user_id: null }),
+          ...rowDefaults,
           ...structuredClone(input),
         };
         if (violatesUnique(this.table, row, null)) {
