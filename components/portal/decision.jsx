@@ -26,6 +26,7 @@ function formatDeadline(deadline) {
 
 function DecisionMark({
   accepted,
+  acceptedFromWaitlist,
   firstName,
   waitlistEligible,
   waitlisted,
@@ -49,7 +50,7 @@ function DecisionMark({
 
   return (
     <div className="decision-outcome">
-      {accepted && waitlisted && (
+      {accepted && acceptedFromWaitlist && (
         <p className="decision-waitlist-promotion" role="status">
           Congratulations! You&apos;ve been accepted off the waitlist.
         </p>
@@ -337,7 +338,11 @@ export default function Decision({
   const accepted = decision?.reviewed === true && decision?.accepted === true;
   const waitlistEligible =
     decision?.reviewed === true && decision?.accepted === false;
-  const isMember = status === "loaded" && (waitlisted || participant);
+  const isMember =
+    status === "loaded" &&
+    (waitlisted ||
+      participant ||
+      (accepted && decision?.accepted_from_waitlist === true));
   const hasWavesFinished = wavesFinished || isMember;
   const hasRevealed = revealed || isMember;
   const hasDecision = hasRevealed && status === "loaded";
@@ -518,6 +523,9 @@ export default function Decision({
           ) : (
             <DecisionMark
               accepted={accepted}
+              acceptedFromWaitlist={
+                decision?.accepted_from_waitlist === true
+              }
               firstName={firstName}
               waitlistEligible={waitlistEligible}
               waitlisted={waitlisted}

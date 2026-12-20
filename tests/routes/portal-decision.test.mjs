@@ -141,6 +141,43 @@ describe("portal decision API", () => {
     });
   });
 
+  it("preserves waitlist-promotion status after the waitlist row is removed", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      accepted_from_waitlist: true,
+    });
+
+    const response = await decisionRoute.GET(getRequest("/api/decision"));
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.waitlisted, false);
+    assert.equal(data.decision.accepted_from_waitlist, true);
+  });
+
+  it("does not mark a direct acceptance as a waitlist promotion", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      accepted_from_waitlist: false,
+    });
+
+    const response = await decisionRoute.GET(getRequest("/api/decision"));
+
+    assert.equal(response.status, 200);
+    assert.equal(
+      (await response.json()).decision.accepted_from_waitlist,
+      false,
+    );
+  });
+
   it("returns no decision for an application that has not been reviewed", async () => {
     signInAs(alice);
     const response = await decisionRoute.GET(getRequest("/api/decision"));
@@ -338,6 +375,31 @@ describe("portal decision API", () => {
 
     assert.equal(response.status, 410);
     assert.equal((await response.json()).code, "waitlist_deadline_passed");
+    assert.deepEqual(db.tables.waitlist, []);
+  });
+
+  it("rejects a waitlist join if acceptance happens before the insert", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: false,
+    });
+    db.failures.set("waitlist.insert", {
+      code: "P0001",
+      message: "WAITLIST_DECISION_NOT_ELIGIBLE",
+    });
+
+    const response = await decisionRoute.POST(
+      jsonRequest("/api/decision", { body: {} }),
+    );
+
+    assert.equal(response.status, 409);
+    assert.equal(
+      (await response.json()).code,
+      "waitlist_decision_no_longer_eligible",
+    );
     assert.deepEqual(db.tables.waitlist, []);
   });
 

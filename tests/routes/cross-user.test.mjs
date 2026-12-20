@@ -104,7 +104,7 @@ describe("cross-user application access", () => {
     assert.equal(appFor(bob).last_name, "Student");
   });
 
-  it("PATCH /api/application lets the caller edit application questions and resume", async () => {
+  it("PATCH /api/application lets the caller edit application questions after review", async () => {
     signInAs(alice);
     db.tables.decisions.push({
       application_id: appFor(alice).id,
@@ -117,7 +117,6 @@ describe("cross-user application access", () => {
     for (let question = 1; question <= 8; question += 1) {
       form.set(`application_question_${question}`, `Answer ${question}`);
     }
-    form.set("resume", pdf("new.pdf"));
     const response = await application.PATCH(formRequest("/api/application", form, { method: "PATCH" }));
     assert.equal(response.status, 200);
 
@@ -133,10 +132,116 @@ describe("cross-user application access", () => {
       false,
       "application saves do not query the decisions table",
     );
-    assert.ok(appFor(alice).resume_path.startsWith(`applications/${alice.id}-`), "new file is namespaced to the owner");
-    assert.ok(db.storage.has(`resumes/${appFor(alice).resume_path}`));
-    assert.ok(!db.storage.has(`resumes/applications/${alice.id}.pdf`), "alice's old resume is removed");
+    assert.equal(appFor(alice).resume_path, `applications/${alice.id}.pdf`);
     assert.ok(db.storage.has(`resumes/applications/${bob.id}.pdf`), "bob's resume is untouched");
+  });
+
+  it("PATCH /api/profile replaces resumes even when complete and decided", async () => {
+    signInAs(alice);
+    appFor(alice).complete = true;
+    db.tables.decisions.push({
+      application_id: appFor(alice).id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      wave: 1,
+    });
+
+    const form = new FormData();
+    form.set("resume", pdf("new-resume.pdf"));
+    const response = await profile.PATCH(
+      formRequest("/api/profile", form, { method: "PATCH" }),
+    );
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.account.complete, true);
+    assert.equal(data.account.resume.name, appFor(alice).resume_path.split("/").pop());
+    assert.ok(appFor(alice).resume_path.startsWith(`applications/${alice.id}-`));
+    assert.ok(db.storage.has(`resumes/${appFor(alice).resume_path}`));
+    assert.ok(!db.storage.has(`resumes/applications/${alice.id}.pdf`));
+    assert.ok(db.storage.has(`resumes/applications/${bob.id}.pdf`));
+    assert.equal(
+      db.queries.some(({ table }) => table === "decisions"),
+      false,
+      "resume uploads do not query the decisions table",
+    );
+  });
+
+  it("rejects invalid resume files without changing the saved resume", async () => {
+    signInAs(alice);
+    const form = new FormData();
+    form.set("resume", pdf("not-a-resume.exe"));
+
+    const response = await profile.PATCH(
+      formRequest("/api/profile", form, { method: "PATCH" }),
+    );
+
+    assert.equal(response.status, 400);
+    assert.equal(appFor(alice).resume_path, `applications/${alice.id}.pdf`);
+    assert.ok(db.storage.has(`resumes/applications/${alice.id}.pdf`));
+  });
+
+  it("cleans up an uploaded resume if saving its path fails", async () => {
+    signInAs(alice);
+    db.failures.set("applications.update", { message: "injected failure" });
+    const form = new FormData();
+    form.set("resume", pdf("retry-resume.pdf"));
+
+    const response = await profile.PATCH(
+      formRequest("/api/profile", form, { method: "PATCH" }),
+    );
+
+    assert.equal(response.status, 500);
+    assert.equal(appFor(alice).resume_path, `applications/${alice.id}.pdf`);
+    assert.ok(db.storage.has(`resumes/applications/${alice.id}.pdf`));
+    assert.equal(
+      [...db.storage.keys()].filter((path) =>
+        path.startsWith(`resumes/applications/${alice.id}-`),
+      ).length,
+      0,
+    );
+  });
+
+  it("allows only one concurrent resume replacement to win without orphaning files", async () => {
+    signInAs(alice);
+    const upload = (name) => {
+      const form = new FormData();
+      form.set("resume", pdf(name));
+      return profile.PATCH(
+        formRequest("/api/profile", form, { method: "PATCH" }),
+      );
+    };
+
+    const responses = await Promise.all([
+      upload("first-resume.pdf"),
+      upload("second-resume.pdf"),
+    ]);
+
+    assert.deepEqual(
+      responses.map((response) => response.status).sort(),
+      [200, 409],
+    );
+    const savedPath = appFor(alice).resume_path;
+    const aliceResumePaths = [...db.storage.keys()].filter((path) =>
+      path.startsWith(`resumes/applications/${alice.id}`),
+    );
+    assert.deepEqual(aliceResumePaths, [`resumes/${savedPath}`]);
+    assert.ok(db.storage.has(`resumes/applications/${bob.id}.pdf`));
+  });
+
+  it("PATCH /api/application directs resume uploads to the profile", async () => {
+    signInAs(alice);
+    const form = new FormData();
+    form.set("resume", pdf("new-resume.pdf"));
+
+    const response = await application.PATCH(
+      formRequest("/api/application", form, { method: "PATCH" }),
+    );
+
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /profile page/);
+    assert.equal(appFor(alice).resume_path, `applications/${alice.id}.pdf`);
   });
 
   it("completion requires saved questions and profile details, and locks edits until withdrawn", async () => {

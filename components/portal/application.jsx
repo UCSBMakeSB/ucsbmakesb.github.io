@@ -56,8 +56,6 @@ export default function Application() {
     }
     const waiver = formData.get("waiver");
     if (waiver !== null) submission.set("waiver", waiver);
-    const resume = formData.get("resume");
-    if (resume) submission.set("resume", resume);
 
     setSaving(true);
     setHasUnsavedChanges(false);
@@ -68,9 +66,6 @@ export default function Application() {
       nextAccount[question.name] = formData.get(question.name) ?? "";
     }
     if (waiver !== null) nextAccount.waiver = waiver === "on";
-    if (resume instanceof File && resume.name) {
-      nextAccount.resume = { name: resume.name };
-    }
     setAccount(nextAccount);
     try {
       const response = await fetch("/api/application", {
@@ -149,6 +144,10 @@ export default function Application() {
         these responses in another place for safe keeping.
         <br />
         <br />
+        Upload or replace your resume from your{" "}
+        <Link href="/portal/profile">Profile</Link>.
+        <br />
+        <br />
         Changes are not saved automatically. Save your changes before leaving
         this page.
       </p>
@@ -192,8 +191,6 @@ export default function Application() {
                     ...field,
                     defaultValue:
                       field.name === "waiver" ? account.waiver : undefined,
-                    existingFileName:
-                      field.name === "resume" ? account.resume?.name : undefined,
                   }}
                 />
               ))}

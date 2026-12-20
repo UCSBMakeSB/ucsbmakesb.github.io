@@ -49,7 +49,14 @@ begin
       on deadline_wave.wave_id = decision.wave
     where decision.application_id = new.application_id
       and decision.reviewed
-      and decision.accepted = false;
+      and decision.accepted = false
+    for update of decision;
+
+  if not found then
+    raise exception using
+      errcode = 'P0001',
+      message = 'WAITLIST_DECISION_NOT_ELIGIBLE';
+  end if;
 
   if current_deadline is not null and clock_timestamp() > current_deadline then
     raise exception using
@@ -118,9 +125,40 @@ after insert on public.participants
 for each row
 execute function public.remove_waitlist_entry_for_participant();
 
+create or replace function public.remove_waitlist_entry_for_accepted_decision()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+begin
+  if new.reviewed is true and new.accepted is true then
+    delete from public.waitlist where application_id = new.application_id;
+    if found then
+      new.accepted_from_waitlist := true;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists decisions_remove_waitlist_entry_on_acceptance
+  on public.decisions;
+create trigger decisions_remove_waitlist_entry_on_acceptance
+before insert or update on public.decisions
+for each row
+execute function public.remove_waitlist_entry_for_accepted_decision();
+
 delete from public.waitlist w
 using public.participants p
 where w.application_id = p.id;
+
+update public.decisions d
+set accepted_from_waitlist = true
+from public.waitlist w
+where w.application_id = d.application_id
+  and d.reviewed
+  and d.accepted is true;
 
 alter table public.participants enable row level security;
 alter table public.waitlist enable row level security;

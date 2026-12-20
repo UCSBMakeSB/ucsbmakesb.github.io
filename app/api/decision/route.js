@@ -84,7 +84,7 @@ export async function GET() {
 
   const { data: decision, error: decisionError } = await supabase
     .from("decisions")
-    .select("reviewed,accepted,wave")
+    .select("reviewed,accepted,wave,accepted_from_waitlist")
     .eq("application_id", application.id)
     .maybeSingle();
 
@@ -247,6 +247,15 @@ export async function POST() {
     }
 
     if (insertError.code === "P0001") {
+      if (insertError.message === "WAITLIST_DECISION_NOT_ELIGIBLE") {
+        return NextResponse.json(
+          {
+            code: "waitlist_decision_no_longer_eligible",
+            error: "Your decision changed before you could join the waitlist.",
+          },
+          { status: 409, headers: NO_STORE_HEADERS },
+        );
+      }
       return NextResponse.json(
         {
           code: "waitlist_deadline_passed",

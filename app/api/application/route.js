@@ -1,11 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, getSupabaseServer } from "../../../lib/supabase-server";
 import { revalidatePortalAccount } from "../../../lib/portal-data";
-import {
-  getResumeExtension,
-  validateResume,
-} from "../../../lib/application-validation";
 import {
   APPLICATION_COMPLETION_PROFILE_FIELDS,
   APPLICATION_COMPLETION_QUESTION_FIELDS,
@@ -26,11 +21,6 @@ const REQUIRED_QUESTION_FIELDS = new Set(
   APPLICATION_COMPLETION_QUESTION_FIELDS,
 );
 const MAX_QUESTION_LENGTH = 10000;
-const RESUME_CONTENT_TYPES = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
 
 async function getAuthenticatedUser() {
   const supabase = await getSupabaseServer();
@@ -208,6 +198,12 @@ export async function PATCH(request) {
     }
     return updateApplicationCompletion(user, completionEntries[0][1] === "true");
   }
+  if (formData.has("resume")) {
+    return NextResponse.json(
+      { error: "Upload or replace your resume from your profile page." },
+      { status: 400 },
+    );
+  }
 
   const updates = {};
   const errors = {};
@@ -240,7 +236,7 @@ export async function PATCH(request) {
   const supabase = getSupabaseAdmin();
   const { data: currentApplication, error: currentError } = await supabase
     .from("applications")
-    .select("resume_path, complete")
+    .select("complete")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -265,40 +261,14 @@ export async function PATCH(request) {
     );
   }
 
-  const resumeResult = validateResume(formData.get("resume"), {
-    required: !currentApplication.resume_path,
-  });
-  Object.assign(errors, resumeResult.errors);
-
   if (Object.keys(errors).length > 0) {
     return NextResponse.json(
       { error: "Please fix the highlighted fields.", fields: errors },
       { status: 400 },
     );
   }
-  if (Object.keys(updates).length === 0 && !resumeResult.file) {
+  if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: "No application changes submitted." }, { status: 400 });
-  }
-
-  let newResumePath;
-  if (resumeResult.file) {
-    const extension = getResumeExtension(resumeResult.file);
-    newResumePath = `applications/${user.id}-${randomUUID()}.${extension}`;
-    const { error: uploadError } = await supabase.storage
-      .from("resumes")
-      .upload(newResumePath, await resumeResult.file.arrayBuffer(), {
-        contentType: RESUME_CONTENT_TYPES[extension],
-        upsert: false,
-      });
-
-    if (uploadError) {
-      console.error("Application resume upload failed:", uploadError);
-      return NextResponse.json(
-        { error: "We couldn't upload your resume. Please try again." },
-        { status: 500 },
-      );
-    }
-    updates.resume_path = newResumePath;
   }
 
   const { data: application, error } = await supabase
@@ -310,28 +280,13 @@ export async function PATCH(request) {
 
   if (error) {
     console.error("Application update failed:", error);
-    if (newResumePath) {
-      await supabase.storage.from("resumes").remove([newResumePath]);
-    }
     return NextResponse.json(
       { error: "Couldn't save your application." },
       { status: 500 },
     );
   }
   if (!application) {
-    if (newResumePath) {
-      await supabase.storage.from("resumes").remove([newResumePath]);
-    }
     return NextResponse.json({ error: "Application not found." }, { status: 404 });
-  }
-
-  if (newResumePath && currentApplication.resume_path) {
-    const { error: removeError } = await supabase.storage
-      .from("resumes")
-      .remove([currentApplication.resume_path]);
-    if (removeError) {
-      console.error("Previous application resume cleanup failed:", removeError);
-    }
   }
 
   revalidatePortalAccount(user.id);

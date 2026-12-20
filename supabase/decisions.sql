@@ -14,11 +14,13 @@ create table if not exists public.decisions (
   reviewer_name text,
   reviewed_at timestamptz,
   accepted boolean,
+  accepted_from_waitlist boolean not null default false,
   reviewer_comments text
 );
 
 alter table public.decisions
-  add column if not exists wave integer;
+  add column if not exists wave integer,
+  add column if not exists accepted_from_waitlist boolean not null default false;
 
 update public.decisions
 set wave = 1
