@@ -64,8 +64,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        
-
         {/* id is travel-funded (not "travel") because #travel is the Flights and housing section below. */}
         {/* <section
           id="travel-funded"
@@ -80,11 +78,13 @@ export default function HomePage() {
 
         <section className="deadline-banner" aria-label="Applications">
           <p>
-            <strong>Applications are open!</strong>
-            <span>Apply by {APPLICATION_DEADLINE}.</span>
+            <strong>Applications are open, and DECISIONS ARE OUT!</strong>
+            <span>
+              If you've already applied, check your portal for decisions!
+              Otherwise, apply by {APPLICATION_DEADLINE}.
+            </span>
             <span>New applications are reviewed on a rolling basis.</span>
           </p>
-          <ApplyLink className="apply-button">Apply now</ApplyLink>
         </section>
 
         <section
