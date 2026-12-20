@@ -12,7 +12,7 @@ import {
   resetDb,
 } from "../support/fakes/db.mjs";
 
-const decisionsRoute = await import("../../app/api/review/decisions/route.js");
+const decisionsRoute = await import("../../archive/api/review/decisions/route.js");
 
 describe("review decisions API", () => {
   let reviewer;

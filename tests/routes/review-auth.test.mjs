@@ -11,11 +11,11 @@ import {
 } from "../support/fakes/db.mjs";
 import { getRequest, jsonRequest } from "../support/helpers.mjs";
 
-const sendCodeRoute = await import("../../app/api/review/auth/send-code/route.js");
-const verifyCodeRoute = await import("../../app/api/review/auth/verify-code/route.js");
-const applicationsRoute = await import("../../app/api/review/applications/route.js");
+const sendCodeRoute = await import("../../archive/api/review/auth/send-code/route.js");
+const verifyCodeRoute = await import("../../archive/api/review/auth/verify-code/route.js");
+const applicationsRoute = await import("../../archive/api/review/applications/route.js");
 const resumeRoute = await import(
-  "../../app/api/review/applications/[applicationId]/resume/route.js"
+  "../../archive/api/review/applications/[applicationId]/resume/route.js"
 );
 
 describe("reviewer OTP verification", () => {
