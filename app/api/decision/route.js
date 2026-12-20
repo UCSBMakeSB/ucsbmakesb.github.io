@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
+import { deadlineHasPassed, getDeadlineWave } from "../../../lib/deadlines";
 import { getSupabaseAdmin, getSupabaseServer } from "../../../lib/supabase-server";
 
 export const runtime = "nodejs";
@@ -83,7 +84,7 @@ export async function GET() {
 
   const { data: decision, error: decisionError } = await supabase
     .from("decisions")
-    .select("reviewed,accepted")
+    .select("reviewed,accepted,wave")
     .eq("application_id", application.id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -94,6 +95,26 @@ export async function GET() {
       { error: "Couldn't load your decision." },
       { status: 500, headers: NO_STORE_HEADERS },
     );
+  }
+
+  let deadlines = {
+    waitlist: null,
+    admissionAcceptance: null,
+  };
+  if (decision) {
+    const { data: deadlineWave, error: deadlineError } =
+      await getDeadlineWave(supabase, decision.wave ?? 1);
+    if (deadlineError || !deadlineWave) {
+      console.error("Decision deadline lookup failed:", deadlineError);
+      return NextResponse.json(
+        { error: "Couldn't load your decision." },
+        { status: 500, headers: NO_STORE_HEADERS },
+      );
+    }
+    deadlines = {
+      waitlist: deadlineWave.waitlist_deadline,
+      admissionAcceptance: deadlineWave.admission_acceptance_deadline,
+    };
   }
 
   const membership = await getMembership(supabase, application.id);
@@ -110,6 +131,13 @@ export async function GET() {
       firstName: application.preferred_first_name,
       waitlisted: membership.waitlisted,
       participant: membership.participant,
+      deadlines,
+      deadlineExpired: {
+        waitlist: deadlineHasPassed(deadlines.waitlist),
+        admissionAcceptance: deadlineHasPassed(
+          deadlines.admissionAcceptance,
+        ),
+      },
     },
     { headers: NO_STORE_HEADERS },
   );
@@ -122,7 +150,7 @@ export async function POST() {
 
   const { data: decision, error: decisionError } = await supabase
     .from("decisions")
-    .select("reviewed,accepted")
+    .select("reviewed,accepted,wave")
     .eq("application_id", application.id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -158,6 +186,27 @@ export async function POST() {
     return NextResponse.json(
       { waitlisted: true, participant: false },
       { headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const { data: deadlineWave, error: deadlineError } = await getDeadlineWave(
+    supabase,
+    decision.wave ?? 1,
+  );
+  if (deadlineError || !deadlineWave) {
+    console.error("Waitlist deadline lookup failed:", deadlineError);
+    return NextResponse.json(
+      { error: "Couldn't join the waitlist." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+  if (deadlineHasPassed(deadlineWave.waitlist_deadline)) {
+    return NextResponse.json(
+      {
+        code: "waitlist_deadline_passed",
+        error: "The waitlist offer deadline has passed.",
+      },
+      { status: 410, headers: NO_STORE_HEADERS },
     );
   }
 
@@ -197,6 +246,16 @@ export async function POST() {
         );
       }
       continue;
+    }
+
+    if (insertError.code === "P0001") {
+      return NextResponse.json(
+        {
+          code: "waitlist_deadline_passed",
+          error: "The waitlist offer deadline has passed.",
+        },
+        { status: 410, headers: NO_STORE_HEADERS },
+      );
     }
 
     console.error("Waitlist insert failed:", insertError);

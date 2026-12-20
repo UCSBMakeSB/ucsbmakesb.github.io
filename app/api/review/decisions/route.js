@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getLatestDeadlineWave } from "../../../../lib/deadlines";
 import { getVerifiedReviewer } from "../../../../lib/reviewer-auth";
 import { getSupabaseAdmin } from "../../../../lib/supabase-server";
 
@@ -12,13 +13,12 @@ const DECISION_COLUMNS = [
   "first_name",
   "last_name",
   "email",
-  "complete",
   "reviewed",
-  "reviewer_id",
   "reviewer_name",
   "reviewed_at",
   "accepted",
   "reviewer_comments",
+  "wave",
 ].join(",");
 
 function invalidRequest(message) {
@@ -91,15 +91,24 @@ export async function POST(request) {
   }
 
   const supabase = getSupabaseAdmin();
+  const { data: latestWave, error: waveError } =
+    await getLatestDeadlineWave(supabase);
+  if (waveError || !latestWave) {
+    console.error("Latest decision wave lookup failed:", waveError);
+    return NextResponse.json(
+      { error: "Couldn't load the current decision wave." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const decision = {
     application_id: body.application_id,
     user_id: body.user_id,
     first_name: body.first_name.trim(),
     last_name: body.last_name.trim(),
     email: body.email.trim(),
-    complete: true,
     reviewed: true,
-    reviewer_id: reviewer.id,
+    wave: latestWave.wave_id,
     reviewer_name: reviewer.name,
     reviewed_at: new Date().toISOString(),
     accepted: body.accepted,

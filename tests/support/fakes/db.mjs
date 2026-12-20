@@ -11,6 +11,7 @@ export const db = {
     applications: [],
     application_drafts: [],
     decisions: [],
+    deadlines: [],
     participants: [],
     waitlist: [],
     reviewers: [],
@@ -35,6 +36,12 @@ export function resetDb() {
   db.tables.applications.length = 0;
   db.tables.application_drafts.length = 0;
   db.tables.decisions.length = 0;
+  db.tables.deadlines.length = 0;
+  db.tables.deadlines.push({
+    wave_id: 1,
+    waitlist_deadline: null,
+    admission_acceptance_deadline: null,
+  });
   db.tables.participants.length = 0;
   db.tables.waitlist.length = 0;
   db.tables.reviewers.length = 0;
@@ -350,6 +357,12 @@ class Query {
           return { data: null, error: { ...UNIQUE_VIOLATION } };
         }
         rows.push(row);
+        if (this.table === "participants") {
+          const waitlistIndex = db.tables.waitlist.findIndex(
+            (waitlistRow) => waitlistRow.application_id === row.id,
+          );
+          if (waitlistIndex !== -1) db.tables.waitlist.splice(waitlistIndex, 1);
+        }
         affected.push(row);
       }
     } else if (this.op === "update") {

@@ -76,8 +76,8 @@ export default function HomePage() {
 
         <section className="deadline-banner" aria-label="Application deadline">
           <p>
-            <strong>Applications are closed!</strong>
-            <span>Applicants: check your portal for decisions.</span>
+            <strong>Decisions are out!</strong>
+            <span>Thank you to all who applied. Check your portal for decisions!</span>
           </p>
         </section>
 

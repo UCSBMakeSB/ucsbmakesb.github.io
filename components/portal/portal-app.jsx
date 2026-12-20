@@ -9,6 +9,13 @@ import Profile from "./profile";
 import Decision from "./decision";
 import { getPortalDecision } from "./decision-cache";
 
+function validDeadline(value) {
+  return (
+    value === null ||
+    (typeof value === "string" && Number.isFinite(Date.parse(value)))
+  );
+}
+
 const views = {
   "/portal": Dashboard,
   "/portal/profile": Profile,
@@ -36,6 +43,8 @@ export function PortalApp() {
     firstName: "",
     waitlisted: false,
     participant: false,
+    deadlines: { waitlist: null, admissionAcceptance: null },
+    deadlineExpired: { waitlist: false, admissionAcceptance: false },
     waitlistStatus: "idle",
     waitlistError: "",
     acceptStatus: "idle",
@@ -57,6 +66,8 @@ export function PortalApp() {
       firstName: "",
       waitlisted: false,
       participant: false,
+      deadlines: { waitlist: null, admissionAcceptance: null },
+      deadlineExpired: { waitlist: false, admissionAcceptance: false },
       waitlistStatus: "idle",
       waitlistError: "",
       acceptStatus: "idle",
@@ -75,6 +86,16 @@ export function PortalApp() {
           !data.firstName.trim() ||
           typeof data.waitlisted !== "boolean" ||
           typeof data.participant !== "boolean" ||
+          !data.deadlines ||
+          typeof data.deadlines !== "object" ||
+          Array.isArray(data.deadlines) ||
+          !validDeadline(data.deadlines.waitlist) ||
+          !validDeadline(data.deadlines.admissionAcceptance) ||
+          !data.deadlineExpired ||
+          typeof data.deadlineExpired !== "object" ||
+          Array.isArray(data.deadlineExpired) ||
+          typeof data.deadlineExpired.waitlist !== "boolean" ||
+          typeof data.deadlineExpired.admissionAcceptance !== "boolean" ||
           (data.decision !== null &&
             (typeof data.decision !== "object" || Array.isArray(data.decision)))
         ) {
@@ -88,6 +109,8 @@ export function PortalApp() {
           firstName: data.firstName.trim(),
           waitlisted: data.waitlisted,
           participant: data.participant,
+          deadlines: data.deadlines,
+          deadlineExpired: data.deadlineExpired,
           waitlistStatus: data.waitlisted ? "joined" : "idle",
           waitlistError: "",
           acceptStatus: "idle",
@@ -105,6 +128,8 @@ export function PortalApp() {
           firstName: "",
           waitlisted: false,
           participant: false,
+          deadlines: { waitlist: null, admissionAcceptance: null },
+          deadlineExpired: { waitlist: false, admissionAcceptance: false },
           waitlistStatus: "idle",
           waitlistError: "",
           acceptStatus: "idle",
@@ -131,6 +156,15 @@ export function PortalApp() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (data.code === "waitlist_deadline_passed") {
+          setDecisionState((current) => ({
+            ...current,
+            deadlineExpired: {
+              ...current.deadlineExpired,
+              waitlist: true,
+            },
+          }));
+        }
         throw new Error(data.error || "Couldn't join the waitlist.");
       }
       if (
@@ -177,6 +211,15 @@ export function PortalApp() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (data.code === "admission_acceptance_deadline_passed") {
+          setDecisionState((current) => ({
+            ...current,
+            deadlineExpired: {
+              ...current.deadlineExpired,
+              admissionAcceptance: true,
+            },
+          }));
+        }
         throw new Error(data.error || "Couldn't accept your decision.");
       }
       if (!data || typeof data !== "object" || data.participant !== true) {
@@ -185,6 +228,7 @@ export function PortalApp() {
 
       setDecisionState((current) => ({
         ...current,
+        waitlisted: false,
         participant: true,
         acceptStatus: "accepted",
         acceptError: "",

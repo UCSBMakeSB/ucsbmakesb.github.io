@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
-import { getSupabaseAdmin, getSupabaseServer } from "../../../../lib/supabase-server";
+import {
+  getSupabaseAdmin,
+  getSupabaseServer,
+} from "../../../../lib/supabase-server";
 
 export const runtime = "nodejs";
+
+const DESC = `Once again, congratulations on being accepted to MakeSB!
+Now that you've accepted your admittance, you need to find and join a team through our discord. This discord will be the fastest way
+for you to connect with other participants and our team until the event, so you must join it. You can also find event information, workshop details, and more
+on it. However, keep checking back on this portal and your email for more details as they are released!`;
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -38,8 +46,7 @@ export async function GET() {
 
   return response({
     heading: "Next Steps",
-    description:
-      "Join the MakeSB Discord to connect with your fellow participants:",
+    description: DESC,
     discordLabel: "Join the Discord!",
     discordUrl: "https://discord.gg/k6nN8jZDbD",
   });

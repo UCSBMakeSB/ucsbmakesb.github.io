@@ -27,6 +27,7 @@ describe("review decisions API", () => {
       email: "judge@ucsb.edu",
       user_metadata: { full_name: "Judge One" },
     });
+
     reviewerRecord = addReviewer({
       id: randomUUID(),
       name: "Judge One",
@@ -44,13 +45,12 @@ describe("review decisions API", () => {
       first_name: "Applicant",
       last_name: "Student",
       email: "applicant@ucsb.edu",
-      complete: true,
       reviewed: true,
-      reviewer_id: null,
       reviewer_name: "Judge One",
       reviewed_at: new Date().toISOString(),
       accepted: false,
       reviewer_comments: "Strong project experience.",
+      wave: 1,
     };
     db.tables.decisions.push(savedDecision);
 
@@ -67,6 +67,32 @@ describe("review decisions API", () => {
       { table: "reviewers", op: "select" },
       { table: "decisions", op: "select" },
     ]);
+  });
+
+  it("assigns newly saved decisions to the latest deadline wave", async () => {
+    db.tables.deadlines.push({
+      wave_id: 2,
+      waitlist_deadline: null,
+      admission_acceptance_deadline: null,
+    });
+
+    const response = await decisionsRoute.POST(
+      jsonRequest("/api/review/decisions", {
+        body: {
+          application_id: application.id,
+          user_id: applicant.id,
+          first_name: application.preferred_first_name,
+          last_name: application.last_name,
+          email: application.email,
+          accepted: true,
+          reviewer_comments: "",
+        },
+        headers: { authorization: `Bearer ${accessToken}` },
+      }),
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).decision.wave, 2);
   });
 
   it("attributes inserts and updates to the verified reviewer without mutating other tables", async () => {
@@ -93,9 +119,8 @@ describe("review decisions API", () => {
     const insertedDecision = (await inserted.json()).decision;
     assert.equal(insertedDecision.accepted, true);
     assert.equal(insertedDecision.reviewer_comments, "First pass.");
-    assert.equal(insertedDecision.reviewer_id, reviewerRecord.id);
     assert.equal(insertedDecision.reviewer_name, "Judge One");
-    assert.equal(insertedDecision.complete, true);
+    assert.equal(insertedDecision.wave, 1);
     assert.equal(insertedDecision.reviewed, true);
     assert.equal(Number.isNaN(Date.parse(insertedDecision.reviewed_at)), false);
 
@@ -104,11 +129,13 @@ describe("review decisions API", () => {
     const updatedDecision = (await updated.json()).decision;
     assert.equal(updatedDecision.accepted, false);
     assert.equal(updatedDecision.reviewer_comments, "Waitlist after discussion.");
-    assert.equal(updatedDecision.reviewer_id, reviewerRecord.id);
+    assert.equal(updatedDecision.wave, 1);
     assert.equal(db.tables.decisions.length, 1);
     assert.deepEqual(db.tables.applications, appSnapshot);
     assert.ok(
-      db.queries.every(({ table }) => ["reviewers", "decisions"].includes(table)),
+      db.queries.every(({ table }) =>
+        ["reviewers", "decisions", "deadlines"].includes(table),
+      ),
     );
     assert.ok(db.queries.every(({ table, op }) => table !== "reviewers" || op === "select"));
     assert.ok(db.queries.every(({ op }) => op !== "delete"));

@@ -3,6 +3,25 @@
 import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+function formatDeadline(deadline) {
+  if (!deadline) return "TBD at 11:59 PM PT";
+
+  const date = new Date(deadline);
+  const dateText = new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "America/Los_Angeles",
+  }).format(date);
+  const timeText = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/Los_Angeles",
+  }).format(date);
+
+  return `${dateText} at ${timeText} PT`;
+}
+
 function DecisionMark({
   accepted,
   firstName,
@@ -11,7 +30,11 @@ function DecisionMark({
   participant,
   waitlistStatus,
   waitlistError,
+  waitlistDeadline,
+  waitlistDeadlineExpired,
   onJoinWaitlist,
+  admissionAcceptanceDeadline,
+  admissionAcceptanceDeadlineExpired,
   acceptStatus,
   acceptError,
   onAcceptDecision,
@@ -19,11 +42,16 @@ function DecisionMark({
 }) {
   const label = accepted ? "You've been accepted!" : "You've been waitlisted.";
   const message = accepted
-    ? `Congratulations ${firstName}!!! you've been accepted to the first ever MakeSB competition! We hope you choose to join us by clicking the Accept button below.`
+    ? `Congratulations ${firstName}! You've been accepted to the first ever MakeSB competition. We hope you choose to join us by clicking the Accept button below.`
     : "Unfortunately, your application has not yet been accepted into MakeSB. However, you have the option to join the waitlist below, which we implore you to do! We plan to accept another round of applicants off the waitlist in the near future, so be sure to check your portal every day for an update!";
 
   return (
     <div className="decision-outcome">
+      {accepted && waitlisted && (
+        <p className="decision-waitlist-promotion" role="status">
+          Congratulations! You&apos;ve been accepted off the waitlist.
+        </p>
+      )}
       <div
         className={`decision-result ${accepted ? "decision-result-accepted" : "decision-result-waitlisted"}`}
         role="img"
@@ -57,6 +85,8 @@ function DecisionMark({
           </div>
         ) : (
           <AcceptancePrompt
+            deadline={admissionAcceptanceDeadline}
+            deadlineExpired={admissionAcceptanceDeadlineExpired}
             acceptStatus={acceptStatus}
             acceptError={acceptError}
             onAcceptDecision={onAcceptDecision}
@@ -73,15 +103,28 @@ function DecisionMark({
         </p>
       ) : waitlistEligible ? (
         <>
-          <button
-            className="portal-button decision-waitlist-button"
-            type="button"
-            onClick={onJoinWaitlist}
-            disabled={waitlistStatus === "joining"}
-          >
-            {waitlistStatus === "joining" ? "JOINING..." : "JOIN WAITLIST"}
-          </button>
-          {waitlistError && (
+          <p className="decision-deadline-notice">
+            You must join the waitlist by{" "}
+            <strong>{formatDeadline(waitlistDeadline)}</strong>, or else
+            your waitlist offer expires.
+          </p>
+          {waitlistDeadlineExpired ? (
+            <p className="portal-error" role="alert">
+              {waitlistError || "Your waitlist offer has expired."} Please
+              apply next year or{" "}
+              <a href="mailto:team@makesb.org">contact us</a> for support.
+            </p>
+          ) : (
+            <button
+              className="portal-button decision-waitlist-button"
+              type="button"
+              onClick={onJoinWaitlist}
+              disabled={waitlistStatus === "joining"}
+            >
+              {waitlistStatus === "joining" ? "JOINING..." : "JOIN WAITLIST"}
+            </button>
+          )}
+          {waitlistError && !waitlistDeadlineExpired && (
             <p className="portal-error" role="alert">
               {waitlistError}
             </p>
@@ -92,7 +135,13 @@ function DecisionMark({
   );
 }
 
-function AcceptancePrompt({ acceptStatus, acceptError, onAcceptDecision }) {
+function AcceptancePrompt({
+  deadline,
+  deadlineExpired,
+  acceptStatus,
+  acceptError,
+  onAcceptDecision,
+}) {
   const dialogRef = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -104,13 +153,25 @@ function AcceptancePrompt({ acceptStatus, acceptError, onAcceptDecision }) {
 
   return (
     <>
-      <button
-        className="portal-button decision-accept-button"
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-      >
-        Accept
-      </button>
+      <p className="decision-deadline-notice">
+        You must accept by{" "}
+        <strong>{formatDeadline(deadline)}</strong>, or else your
+        admission offer expires.
+      </p>
+      {deadlineExpired ? (
+        <p className="portal-error" role="alert">
+          Your admission offer has expired. Please apply next year or{" "}
+          <a href="mailto:team@makesb.org">contact us</a> for support.
+        </p>
+      ) : (
+        <button
+          className="portal-button decision-accept-button"
+          type="button"
+          onClick={() => dialogRef.current?.showModal()}
+        >
+          Accept
+        </button>
+      )}
       <dialog
         className="decision-accept-dialog"
         ref={dialogRef}
@@ -133,9 +194,13 @@ function AcceptancePrompt({ acceptStatus, acceptError, onAcceptDecision }) {
             className="portal-button decision-accept-confirm"
             type="button"
             onClick={handleAccept}
-            disabled={acceptStatus === "accepting"}
+            disabled={acceptStatus === "accepting" || deadlineExpired}
           >
-            {acceptStatus === "accepting" ? "Accepting..." : "Accept"}
+            {deadlineExpired
+              ? "Offer expired"
+              : acceptStatus === "accepting"
+                ? "Accepting..."
+                : "Accept"}
           </button>
           <form method="dialog">
             <button
@@ -154,14 +219,13 @@ function AcceptancePrompt({ acceptStatus, acceptError, onAcceptDecision }) {
 }
 
 function NextStepsDialog({ dialogRef, state, onClose }) {
-  const titleId = useId();
   const descriptionId = useId();
 
   return (
     <dialog
       className="decision-next-steps-dialog"
       ref={dialogRef}
-      aria-labelledby={titleId}
+      aria-label="MakeSB next steps"
       aria-describedby={descriptionId}
       onClose={onClose}
     >
@@ -173,27 +237,43 @@ function NextStepsDialog({ dialogRef, state, onClose }) {
       >
         ×
       </button>
-      <h2 id={titleId}>{state.content?.heading ?? "Loading..."}</h2>
-      <div id={descriptionId}>
-        {state.status === "loading" && <p role="status">Loading...</p>}
+      <div id={descriptionId} className="decision-next-steps-content">
+        {state.status === "loading" && (
+          <div
+            className="decision-next-steps-skeleton"
+            role="status"
+            aria-label="Loading next steps"
+          >
+            <span className="portal-skeleton decision-next-steps-skeleton-line" />
+            <span className="portal-skeleton decision-next-steps-skeleton-line decision-next-steps-skeleton-line-short" />
+          </div>
+        )}
         {state.status === "error" && (
           <p className="portal-error" role="alert">
             {state.error}
           </p>
         )}
         {state.status === "loaded" && state.content && (
-          <p>
-            {state.content.description}{" "}
-            <a
-              href={state.content.discordUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {state.content.discordLabel}
-            </a>
-          </p>
+          <p>{state.content.description}</p>
         )}
       </div>
+      {state.status === "loaded" && state.content && (
+        <a
+          className="decision-discord-button"
+          href={state.content.discordUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={state.content.discordLabel}
+        >
+          <Image
+            src="/assets/discord-icon.svg"
+            width={64}
+            height={64}
+            alt=""
+            aria-hidden="true"
+          />
+        </a>
+      )}
     </dialog>
   );
 }
@@ -244,6 +324,8 @@ export default function Decision({
     firstName,
     waitlisted,
     participant,
+    deadlines,
+    deadlineExpired,
     waitlistStatus,
     waitlistError,
     acceptStatus,
@@ -358,20 +440,28 @@ export default function Decision({
       <section
         className={`decision-card${hasWavesFinished ? " decision-card-ready" : ""}${hasDecision ? " decision-card-result-ready" : ""}`}
         aria-label="Your decision"
+        aria-busy={status === "idle" || status === "loading"}
       >
+        {(status === "idle" || status === "loading") && (
+          <svg
+            className="decision-loading-outline"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M50 0.5 H99.5 V99.5 H0.5 V0.5 H50"
+              pathLength="1000"
+            />
+          </svg>
+        )}
         <Image
           className="decision-logo"
-          src="/assets/makesb-logo-v2.png"
-          width={1688}
+          src="/assets/makesb-logo-v2.1-centered.png"
+          width={1517}
           height={1040}
           alt="MakeSB"
         />
-        {(status === "idle" || status === "loading") && (
-          <p className="portal-intro decision-card-message decision-loading" role="status">
-            <span className="decision-loading-spinner" aria-hidden="true" />
-            Checking your decision...
-          </p>
-        )}
         {hasWavesFinished &&
           (!hasRevealed ? (
             <button
@@ -398,7 +488,15 @@ export default function Decision({
               participant={participant}
               waitlistStatus={waitlistStatus}
               waitlistError={waitlistError}
+              waitlistDeadline={deadlines?.waitlist}
+              waitlistDeadlineExpired={deadlineExpired?.waitlist === true}
               onJoinWaitlist={onJoinWaitlist}
+              admissionAcceptanceDeadline={
+                deadlines?.admissionAcceptance
+              }
+              admissionAcceptanceDeadlineExpired={
+                deadlineExpired?.admissionAcceptance === true
+              }
               acceptStatus={acceptStatus}
               acceptError={acceptError}
               onAcceptDecision={onAcceptDecision}

@@ -57,6 +57,14 @@ describe("portal decision API", () => {
       firstName: "Gaucho",
       waitlisted: false,
       participant: false,
+      deadlines: {
+        waitlist: null,
+        admissionAcceptance: null,
+      },
+      deadlineExpired: {
+        waitlist: false,
+        admissionAcceptance: false,
+      },
     });
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.deepEqual(
@@ -64,10 +72,73 @@ describe("portal decision API", () => {
       [
         { table: "applications", op: "select" },
         { table: "decisions", op: "select" },
+        { table: "deadlines", op: "select" },
         { table: "waitlist", op: "select" },
         { table: "participants", op: "select" },
       ],
     );
+  });
+
+  it("returns deadlines and expiry flags from the applicant's assigned wave", async () => {
+    const waitlistDeadline = new Date(Date.now() - 1000).toISOString();
+    const admissionDeadline = new Date(Date.now() + 60_000).toISOString();
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      wave: 2,
+    });
+    db.tables.deadlines[0].waitlist_deadline = new Date(
+      Date.now() - 120_000,
+    ).toISOString();
+    db.tables.deadlines.push({
+      wave_id: 2,
+      waitlist_deadline: waitlistDeadline,
+      admission_acceptance_deadline: admissionDeadline,
+    });
+    signInAs(alice);
+
+    const response = await decisionRoute.GET(getRequest("/api/decision"));
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      decision: {
+        reviewed: true,
+        accepted: true,
+        wave: 2,
+      },
+      firstName: "Gaucho",
+      waitlisted: false,
+      participant: false,
+      deadlines: {
+        waitlist: waitlistDeadline,
+        admissionAcceptance: admissionDeadline,
+      },
+      deadlineExpired: {
+        waitlist: true,
+        admissionAcceptance: false,
+      },
+    });
+  });
+
+  it("returns an explicit error when the assigned deadline wave cannot be loaded", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      wave: 1,
+    });
+    db.failures.set("deadlines.select", { message: "injected failure" });
+
+    const response = await decisionRoute.GET(getRequest("/api/decision"));
+
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), {
+      error: "Couldn't load your decision.",
+    });
   });
 
   it("reports existing waitlist and participant membership on initial load", async () => {
@@ -86,6 +157,14 @@ describe("portal decision API", () => {
       firstName: "Gaucho",
       waitlisted: true,
       participant: false,
+      deadlines: {
+        waitlist: null,
+        admissionAcceptance: null,
+      },
+      deadlineExpired: {
+        waitlist: false,
+        admissionAcceptance: false,
+      },
     });
 
     db.tables.waitlist.length = 0;
@@ -98,6 +177,14 @@ describe("portal decision API", () => {
       firstName: "Gaucho",
       waitlisted: false,
       participant: true,
+      deadlines: {
+        waitlist: null,
+        admissionAcceptance: null,
+      },
+      deadlineExpired: {
+        waitlist: false,
+        admissionAcceptance: false,
+      },
     });
   });
 
@@ -160,6 +247,78 @@ describe("portal decision API", () => {
     assert.ok(Number.isInteger(db.tables.waitlist[0].rank));
     assert.ok(db.tables.waitlist[0].rank > 0);
     assert.ok(Number.isFinite(Date.parse(db.tables.waitlist[0].joined_at)));
+  });
+
+  it("rejects a new waitlist entry after its wave deadline", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: false,
+      wave: 1,
+    });
+    db.tables.deadlines[0].waitlist_deadline = new Date(
+      Date.now() - 1000,
+    ).toISOString();
+
+    const response = await decisionRoute.POST(
+      jsonRequest("/api/decision", { body: {} }),
+    );
+
+    assert.equal(response.status, 410);
+    assert.equal((await response.json()).code, "waitlist_deadline_passed");
+    assert.deepEqual(db.tables.waitlist, []);
+  });
+
+  it("checks the waitlist deadline for the decision's wave, not another wave", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: false,
+      wave: 2,
+    });
+    db.tables.deadlines[0].waitlist_deadline = new Date(
+      Date.now() - 1000,
+    ).toISOString();
+    db.tables.deadlines.push({
+      wave_id: 2,
+      waitlist_deadline: new Date(Date.now() + 60_000).toISOString(),
+      admission_acceptance_deadline: null,
+    });
+
+    const response = await decisionRoute.POST(
+      jsonRequest("/api/decision", { body: {} }),
+    );
+
+    assert.equal(response.status, 201);
+    assert.equal(db.tables.waitlist.length, 1);
+    assert.equal(db.tables.waitlist[0].application_id, aliceApplication.id);
+  });
+
+  it("maps a database waitlist deadline-guard rejection to an expired response", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: false,
+      wave: 1,
+    });
+    db.failures.set("waitlist.insert", {
+      code: "P0001",
+      message: "WAITLIST_DEADLINE_PASSED",
+    });
+
+    const response = await decisionRoute.POST(
+      jsonRequest("/api/decision", { body: {} }),
+    );
+
+    assert.equal(response.status, 410);
+    assert.equal((await response.json()).code, "waitlist_deadline_passed");
+    assert.deepEqual(db.tables.waitlist, []);
   });
 
   it("does not allow applicants without a reviewed waitlist decision to join", async () => {
@@ -241,6 +400,9 @@ describe("portal decision API", () => {
       joined_at: new Date().toISOString(),
       rank: 8,
     });
+    db.tables.deadlines[0].waitlist_deadline = new Date(
+      Date.now() - 1000,
+    ).toISOString();
 
     const response = await decisionRoute.POST(
       jsonRequest("/api/decision", { body: {} }),
@@ -278,6 +440,11 @@ describe("portal decision API", () => {
       reviewed: true,
       accepted: true,
     });
+    db.tables.waitlist.push({
+      application_id: application.id,
+      joined_at: new Date().toISOString(),
+      rank: 7,
+    });
 
     const response = await acceptRoute.POST(
       jsonRequest("/api/decision/accept", {
@@ -288,6 +455,7 @@ describe("portal decision API", () => {
     assert.equal(response.status, 201);
     assert.deepEqual(await response.json(), { participant: true });
     assert.equal(db.tables.participants.length, 1);
+    assert.deepEqual(db.tables.waitlist, []);
     const savedParticipant = db.tables.participants[0];
     assert.ok(Number.isFinite(Date.parse(savedParticipant.accepted_at)));
     assert.deepEqual(
@@ -315,6 +483,86 @@ describe("portal decision API", () => {
         resume_path: "alice/resume.pdf",
       },
     );
+  });
+
+  it("rejects a new participant after the wave's admission deadline", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      wave: 1,
+    });
+    db.tables.deadlines[0].admission_acceptance_deadline = new Date(
+      Date.now() - 1000,
+    ).toISOString();
+
+    const response = await acceptRoute.POST(
+      jsonRequest("/api/decision/accept", { body: {} }),
+    );
+
+    assert.equal(response.status, 410);
+    assert.equal(
+      (await response.json()).code,
+      "admission_acceptance_deadline_passed",
+    );
+    assert.deepEqual(db.tables.participants, []);
+  });
+
+  it("checks admission acceptance against the decision's wave", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      wave: 1,
+    });
+    db.tables.deadlines[0].admission_acceptance_deadline = new Date(
+      Date.now() + 60_000,
+    ).toISOString();
+    db.tables.deadlines.push({
+      wave_id: 2,
+      waitlist_deadline: null,
+      admission_acceptance_deadline: new Date(
+        Date.now() - 1000,
+      ).toISOString(),
+    });
+
+    const response = await acceptRoute.POST(
+      jsonRequest("/api/decision/accept", { body: {} }),
+    );
+
+    assert.equal(response.status, 201);
+    assert.equal(db.tables.participants.length, 1);
+    assert.equal(db.tables.participants[0].id, aliceApplication.id);
+  });
+
+  it("maps a database admission deadline-guard rejection to an expired response", async () => {
+    signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      wave: 1,
+    });
+    db.failures.set("participants.insert", {
+      code: "P0001",
+      message: "ADMISSION_ACCEPTANCE_DEADLINE_PASSED",
+    });
+
+    const response = await acceptRoute.POST(
+      jsonRequest("/api/decision/accept", { body: {} }),
+    );
+
+    assert.equal(response.status, 410);
+    assert.equal(
+      (await response.json()).code,
+      "admission_acceptance_deadline_passed",
+    );
+    assert.deepEqual(db.tables.participants, []);
   });
 
   it("does not accept an applicant without a reviewed acceptance", async () => {
@@ -346,10 +594,20 @@ describe("portal decision API", () => {
 
   it("treats repeated participant acceptance as an idempotent success", async () => {
     signInAs(alice);
+    db.tables.decisions.push({
+      application_id: aliceApplication.id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: true,
+      wave: 1,
+    });
     db.tables.participants.push({
       id: aliceApplication.id,
       user_id: alice.id,
     });
+    db.tables.deadlines[0].admission_acceptance_deadline = new Date(
+      Date.now() - 1000,
+    ).toISOString();
 
     const response = await acceptRoute.POST(
       jsonRequest("/api/decision/accept", { body: {} }),

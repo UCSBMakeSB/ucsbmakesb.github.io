@@ -1,4 +1,4 @@
--- Run after schema.sql to create the application decisions table.
+-- Run after schema.sql and deadlines.sql to create the application decisions table.
 -- Safe to re-run.
 
 create table if not exists public.decisions (
@@ -9,11 +9,39 @@ create table if not exists public.decisions (
   last_name text not null,
   email text not null,
   reviewed boolean not null default false,
+  wave integer not null default 1
+    references public.deadlines(wave_id),
   reviewer_name text,
   reviewed_at timestamptz,
   accepted boolean,
   reviewer_comments text
 );
+
+alter table public.decisions
+  add column if not exists wave integer;
+
+update public.decisions
+set wave = 1
+where wave is null;
+
+alter table public.decisions
+  alter column wave set default 1,
+  alter column wave set not null;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'decisions_wave_fkey'
+      and conrelid = 'public.decisions'::regclass
+  ) then
+    alter table public.decisions
+      add constraint decisions_wave_fkey
+      foreign key (wave) references public.deadlines(wave_id);
+  end if;
+end;
+$$;
 
 alter table public.decisions
   drop column if exists complete,

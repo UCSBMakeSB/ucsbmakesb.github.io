@@ -56,7 +56,10 @@ describe("portal next steps API", () => {
     assert.deepEqual(await response.json(), {
       heading: "Next Steps",
       description:
-        "Join the MakeSB Discord to connect with your fellow participants:",
+        "Once again, congratulations on being accepted to MakeSB!\n" +
+        "Now that you've accepted your admittance, you need to find and join a team through our discord. This discord will be the fastest way\n" +
+        "for you to connect with other participants and our team until the event, so you must join it. You can also find event information, workshop details, and more\n" +
+        "on it. However, keep checking back on this portal and your email for more details as they are released!",
       discordLabel: "Join the Discord!",
       discordUrl: "https://discord.gg/k6nN8jZDbD",
     });

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { deadlineHasPassed, getDeadlineWave } from "../../../../lib/deadlines";
 import { getSupabaseAdmin, getSupabaseServer } from "../../../../lib/supabase-server";
 
 export const runtime = "nodejs";
@@ -70,7 +71,7 @@ export async function POST() {
 
   const { data: decision, error: decisionError } = await supabase
     .from("decisions")
-    .select("reviewed,accepted")
+    .select("reviewed,accepted,wave")
     .eq("application_id", application.id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -83,6 +84,24 @@ export async function POST() {
     return response(
       { error: "You aren't currently eligible to accept this decision." },
       403,
+    );
+  }
+
+  const { data: deadlineWave, error: deadlineError } = await getDeadlineWave(
+    supabase,
+    decision.wave ?? 1,
+  );
+  if (deadlineError || !deadlineWave) {
+    console.error("Admission acceptance deadline lookup failed:", deadlineError);
+    return response({ error: "Couldn't accept your decision." }, 500);
+  }
+  if (deadlineHasPassed(deadlineWave.admission_acceptance_deadline)) {
+    return response(
+      {
+        code: "admission_acceptance_deadline_passed",
+        error: "Your admission offer deadline has passed.",
+      },
+      410,
     );
   }
 
@@ -120,6 +139,15 @@ export async function POST() {
   }
 
   if (insertError) {
+    if (insertError.code === "P0001") {
+      return response(
+        {
+          code: "admission_acceptance_deadline_passed",
+          error: "Your admission offer deadline has passed.",
+        },
+        410,
+      );
+    }
     console.error("Participant insert failed:", insertError);
     return response({ error: "Couldn't accept your decision." }, 500);
   }
