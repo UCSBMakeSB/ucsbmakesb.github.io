@@ -1,5 +1,6 @@
 "use client";
 
+import ReactDOM from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Dashboard } from "./dashboard";
@@ -8,6 +9,7 @@ import { AccountSettings } from "./settings";
 import Profile from "./profile";
 import Decision from "./decision";
 import { getPortalDecision } from "./decision-cache";
+import { usePortalAccount } from "./account";
 
 function validDeadline(value) {
   return (
@@ -34,8 +36,12 @@ const titles = {
 
 export function PortalApp() {
   const pathname = usePathname();
+  const { account } = usePortalAccount();
   const View = views[pathname] ?? Dashboard;
   const isDecisionPage = pathname === "/portal/decision";
+  if (pathname === "/portal" || isDecisionPage) {
+    ReactDOM.preload("/assets/homepage.png", { as: "image" });
+  }
   const [decisionState, setDecisionState] = useState({
     status: "idle",
     decision: null,
@@ -58,6 +64,7 @@ export function PortalApp() {
 
   useEffect(() => {
     if (pathname !== "/portal/decision" || decisionRequested.current) return;
+    if (!account.applicationReviewed && !account.complete) return;
     decisionRequested.current = true;
     setDecisionState({
       status: "loading",
@@ -139,7 +146,7 @@ export function PortalApp() {
     }
 
     loadDecision();
-  }, [pathname]);
+  }, [pathname, account.applicationReviewed, account.complete]);
 
   async function joinWaitlist() {
     setDecisionState((current) => ({

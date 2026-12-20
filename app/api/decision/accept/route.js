@@ -73,7 +73,6 @@ export async function POST() {
     .from("decisions")
     .select("reviewed,accepted,wave")
     .eq("application_id", application.id)
-    .eq("user_id", user.id)
     .maybeSingle();
 
   if (decisionError) {

@@ -104,42 +104,90 @@ describe("cross-user application access", () => {
     assert.equal(appFor(bob).last_name, "Student");
   });
 
-  it("PATCH /api/application edits only the caller's resume", async () => {
+  it("PATCH /api/application lets the caller edit application questions and resume", async () => {
     signInAs(alice);
+    db.tables.decisions.push({
+      application_id: appFor(alice).id,
+      user_id: alice.id,
+      reviewed: true,
+      accepted: false,
+      wave: 1,
+    });
     const form = new FormData();
+    for (let question = 1; question <= 8; question += 1) {
+      form.set(`application_question_${question}`, `Answer ${question}`);
+    }
     form.set("resume", pdf("new.pdf"));
     const response = await application.PATCH(formRequest("/api/application", form, { method: "PATCH" }));
     assert.equal(response.status, 200);
 
     assert.equal(appFor(bob).application_question_1, undefined);
+    for (let question = 1; question <= 8; question += 1) {
+      assert.equal(
+        appFor(alice)[`application_question_${question}`],
+        `Answer ${question}`,
+      );
+    }
+    assert.equal(
+      db.queries.some(({ table }) => table === "decisions"),
+      false,
+      "application saves do not query the decisions table",
+    );
     assert.ok(appFor(alice).resume_path.startsWith(`applications/${alice.id}-`), "new file is namespaced to the owner");
     assert.ok(db.storage.has(`resumes/${appFor(alice).resume_path}`));
     assert.ok(!db.storage.has(`resumes/applications/${alice.id}.pdf`), "alice's old resume is removed");
     assert.ok(db.storage.has(`resumes/applications/${bob.id}.pdf`), "bob's resume is untouched");
   });
 
-  it("PATCH /api/application is refused (403) for any of the 8 questions, because applications are closed", async () => {
+  it("completion requires saved questions and profile details, and locks edits until withdrawn", async () => {
     signInAs(alice);
-    const before = { ...appFor(alice) };
-    for (let n = 1; n <= 8; n++) {
-      for (const value of ["Updated essay", ""]) {
-        const form = new FormData();
-        form.set(`application_question_${n}`, value);
-        const response = await application.PATCH(
-          formRequest("/api/application", form, { method: "PATCH" }),
-        );
-        assert.equal(response.status, 403, `question ${n} ${JSON.stringify(value)}`);
-      }
+    const completionRequest = (complete) => {
+      const form = new FormData();
+      form.set("complete", String(complete));
+      return application.PATCH(
+        formRequest("/api/application", form, { method: "PATCH" }),
+      );
+    };
+
+    const missingAnswers = await completionRequest(true);
+    assert.equal(missingAnswers.status, 400);
+    assert.equal((await missingAnswers.json()).code, "application_incomplete");
+    assert.equal(appFor(alice).complete, false);
+
+    for (let question = 1; question <= 4; question += 1) {
+      appFor(alice)[`application_question_${question}`] = `Answer ${question}`;
     }
-    // Even alongside an allowed field, nothing is saved.
-    const mixed = new FormData();
-    mixed.set("application_question_1", "Sneaky");
-    mixed.set("resume", pdf("new.pdf"));
-    const response = await application.PATCH(
-      formRequest("/api/application", mixed, { method: "PATCH" }),
+
+    appFor(alice).major = "";
+    const incompleteProfile = await completionRequest(true);
+    assert.equal(incompleteProfile.status, 400);
+    assert.equal((await incompleteProfile.json()).code, "profile_incomplete");
+    assert.equal(appFor(alice).complete, false);
+
+    appFor(alice).major = "computer-engineering";
+    const markComplete = await completionRequest(true);
+    assert.equal(markComplete.status, 200);
+    assert.equal((await markComplete.json()).account.complete, true);
+    assert.equal(appFor(alice).complete, true);
+
+    const edit = new FormData();
+    for (let question = 1; question <= 8; question += 1) {
+      edit.set(`application_question_${question}`, `Updated ${question}`);
+    }
+    const lockedEdit = await application.PATCH(
+      formRequest("/api/application", edit, { method: "PATCH" }),
     );
-    assert.equal(response.status, 403);
-    assert.deepEqual(appFor(alice), before);
+    assert.equal(lockedEdit.status, 409);
+    assert.equal(appFor(alice).application_question_1, "Answer 1");
+
+    const markIncomplete = await completionRequest(false);
+    assert.equal(markIncomplete.status, 200);
+    assert.equal(appFor(alice).complete, false);
+    const editable = await application.PATCH(
+      formRequest("/api/application", edit, { method: "PATCH" }),
+    );
+    assert.equal(editable.status, 200);
+    assert.equal(appFor(alice).application_question_1, "Updated 1");
   });
 
   it("a signed-in user with no application gets 404 and cannot touch anyone else's", async () => {

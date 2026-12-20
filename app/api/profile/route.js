@@ -33,6 +33,7 @@ async function getAuthenticatedUser() {
 
 function applicationToAccount(application, email) {
   return {
+    complete: application.complete === true,
     firstName: application.preferred_first_name,
     lastName: application.last_name,
     email: email ?? application.email,

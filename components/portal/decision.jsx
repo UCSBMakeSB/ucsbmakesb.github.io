@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { usePortalAccount } from "./account";
 
 function formatDeadline(deadline) {
   if (!deadline) return "TBD at 11:59 PM PT";
@@ -307,6 +309,7 @@ export default function Decision({
   onJoinWaitlist,
   onAcceptDecision,
 }) {
+  const { account } = usePortalAccount();
   const [wavesFinished, setWavesFinished] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [nextStepsState, setNextStepsState] = useState({
@@ -340,6 +343,9 @@ export default function Decision({
   const hasDecision = hasRevealed && status === "loaded";
   const shouldShowWave =
     (status === "loaded" || status === "error") && !hasWavesFinished;
+  const underReview = status === "loaded" && decision === null;
+  const applicationIncomplete =
+    !account.applicationReviewed && !account.complete;
 
   const loadNextSteps = useCallback(async () => {
     const requestId = nextStepsRequestId.current + 1;
@@ -410,6 +416,35 @@ export default function Decision({
     setNextStepsState({ status: "idle", content: null, error: "" });
   }
 
+  if (applicationIncomplete) {
+    return (
+      <main id="account-main" className="portal-main portal-decision">
+        <section className="decision-incomplete" role="status">
+          <h1>Complete your application first!</h1>
+          <p>
+            Mark your application complete before checking your decision.
+          </p>
+          <Link className="portal-button" href="/portal/application">
+            Go to your application
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  if (underReview) {
+    return (
+      <main id="account-main" className="portal-main portal-decision">
+        <section className="decision-under-review" role="status">
+          <h1>Under Review</h1>
+          <p>
+            Your application is under review. Check back here for your decision.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main id="account-main" className="portal-main portal-decision">
       {shouldShowWave && (
@@ -461,6 +496,7 @@ export default function Decision({
           width={1517}
           height={1040}
           alt="MakeSB"
+          preload
         />
         {hasWavesFinished &&
           (!hasRevealed ? (

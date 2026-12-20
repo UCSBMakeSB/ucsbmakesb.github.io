@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PortalTimeline } from "./timeline";
+import { APPLICATION_DEADLINE } from "../../lib/deadline";
 
 const competitionStart = new Date("2027-01-16T03:00:00Z");
 const units = ["months", "weeks", "days", "hours", "minutes", "seconds"];
@@ -72,7 +73,9 @@ export function Dashboard() {
           </div>
         </div>
       </section>
-      {/* <h1 className="portal-duedate-banner">Applications are closed. Watch here for decisions!</h1> */}
+      <aside className="portal-closed-banner" aria-label="Application deadline">
+        Applications are accepted until {APPLICATION_DEADLINE}.
+      </aside>
       <PortalTimeline />
     </main>
   );

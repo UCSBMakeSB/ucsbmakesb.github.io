@@ -1,13 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getSupabaseBrowser } from "../../lib/supabase-browser";
+import { usePortalAccount } from "./account";
 import { PortalNavLink, usePortalPath } from "./navigation";
 
 export function PortalSidebar({ pages }) {
   const pathname = usePortalPath();
+  const { account } = usePortalAccount();
+  const shouldShowDecision = account.applicationReviewed || account.complete;
+  const [decisionNav, setDecisionNav] = useState(() => ({
+    visible: shouldShowDecision,
+    phase: "visible",
+  }));
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setDecisionNav((current) => {
+      if (shouldShowDecision && !current.visible) {
+        return { visible: true, phase: "entering" };
+      }
+      if (!shouldShowDecision && current.visible) {
+        return { ...current, phase: "exiting" };
+      }
+      return current;
+    });
+
+    const timer = window.setTimeout(() => {
+      setDecisionNav((current) => {
+        if (shouldShowDecision && current.phase === "entering") {
+          return { visible: true, phase: "visible" };
+        }
+        if (!shouldShowDecision && current.phase === "exiting") {
+          return { visible: false, phase: "hidden" };
+        }
+        return current;
+      });
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [shouldShowDecision]);
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -35,14 +67,31 @@ export function PortalSidebar({ pages }) {
     <aside className="portal-sidebar" aria-label="Portal navigation">
       <div>
         <nav>
-          {pages.map((page) => {
+          {pages
+            .filter((page) => {
+              if (
+                page.href === "/portal/application" &&
+                account.applicationReviewed
+              ) {
+                return false;
+              }
+              if (page.href === "/portal/decision") {
+                return decisionNav.visible;
+              }
+              return true;
+            })
+            .map((page) => {
             const isSelected = pathname === page.href;
+            const decisionClass =
+              page.href === "/portal/decision"
+                ? ` portal-decision-nav-${decisionNav.phase}`
+                : "";
             return (
               <PortalNavLink
                 key={page.title + page.href}
                 href={page.href}
                 aria-current={isSelected ? "page" : undefined}
-                className={`portal-nav-link${isSelected ? " portal-selected" : ""}`}
+                className={`portal-nav-link${isSelected ? " portal-selected" : ""}${decisionClass}`}
               >
                 {page.title} {isSelected && <span aria-hidden="true">→</span>}
               </PortalNavLink>

@@ -122,6 +122,7 @@ export function signInAs(user) {
 
 export function applicationRow(overrides = {}) {
   return {
+    complete: false,
     preferred_first_name: "Gaucho",
     last_name: "Student",
     email: "gaucho@ucsb.edu",

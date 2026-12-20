@@ -80,13 +80,12 @@ async function getMembership(supabase, applicationId) {
 export async function GET() {
   const context = await getApplicantContext();
   if (context.response) return context.response;
-  const { supabase, user, application } = context;
+  const { supabase, application } = context;
 
   const { data: decision, error: decisionError } = await supabase
     .from("decisions")
     .select("reviewed,accepted,wave")
     .eq("application_id", application.id)
-    .eq("user_id", user.id)
     .maybeSingle();
 
   if (decisionError) {
@@ -146,13 +145,12 @@ export async function GET() {
 export async function POST() {
   const context = await getApplicantContext();
   if (context.response) return context.response;
-  const { supabase, user, application } = context;
+  const { supabase, application } = context;
 
   const { data: decision, error: decisionError } = await supabase
     .from("decisions")
     .select("reviewed,accepted,wave")
     .eq("application_id", application.id)
-    .eq("user_id", user.id)
     .maybeSingle();
 
   if (decisionError) {

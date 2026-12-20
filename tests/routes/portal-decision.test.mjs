@@ -141,6 +141,20 @@ describe("portal decision API", () => {
     });
   });
 
+  it("returns no decision for an application that has not been reviewed", async () => {
+    signInAs(alice);
+    const response = await decisionRoute.GET(getRequest("/api/decision"));
+
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).decision, null);
+    assert.equal(
+      db.queries.some(
+        ({ table, op }) => table === "deadlines" && op === "select",
+      ),
+      false,
+    );
+  });
+
   it("reports existing waitlist and participant membership on initial load", async () => {
     signInAs(alice);
     db.tables.waitlist.push({
@@ -188,19 +202,25 @@ describe("portal decision API", () => {
     });
   });
 
-  it("requires the decision user ID to match the current user as well", async () => {
-    db.tables.decisions.push({
+  it("uses the application ID as the decision boundary", async () => {
+    const savedDecision = {
       application_id: aliceApplication.id,
       user_id: bob.id,
       reviewed: true,
       accepted: true,
-    });
+      wave: 1,
+    };
+    db.tables.decisions.push(savedDecision);
     signInAs(alice);
 
     const response = await decisionRoute.GET(getRequest("/api/decision"));
 
     assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).decision, null);
+    assert.deepEqual((await response.json()).decision, {
+      reviewed: true,
+      accepted: true,
+      wave: 1,
+    });
   });
 
   it("denies unsigned requests before querying application or decision data", async () => {

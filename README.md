@@ -22,7 +22,7 @@ The page is rendered from `app/page.jsx`, shared metadata is in `app/layout.jsx`
 
 ## Application backend (Supabase)
 
-The `/apply` form posts to `app/api/apply/route.js`, which validates the submission (`lib/application-validation.js`), saves it to Supabase, and stores the resume in a private bucket. Resumes are capped at 4 MB because Vercel rejects larger request bodies.
+The `/apply` form posts to `app/api/apply/draft/route.js` (also available through `/api/apply`), which validates the submission and saves it as a pending draft until the applicant confirms their account. The application form in the portal saves changes through `/api/application`. Resumes are stored in a private bucket and capped at 4 MB because Vercel rejects larger request bodies.
 
 For local development, you can use the `dev` branch on Supabase. If you work directly on the `dev` branch, this should work fine. If you work on a feature branch, you will need to create a new branch on Supabase and update the `SUPABASE_URL` and `SUPABASE_ANON_KEY` environment variables in `.env.local` to point to your branch.
 
