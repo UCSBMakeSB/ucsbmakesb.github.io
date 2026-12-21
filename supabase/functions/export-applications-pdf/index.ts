@@ -7,7 +7,8 @@
 // It reads the `applications` table with the project's own service-role key
 // (never exposed to a browser) and builds ONE PDF:
 //   - page 1: when it was requested and who requested it, filters, sorting
-//   - then, for every COMPLETE application (questions 1-4 filled in), a new
+//   - then, for every application marked complete (or incomplete applications
+//     when showIncomplete is true), a new
 //     page: application_id, user_id, all profile data, all 8 question answers.
 //     An application that needs several pages uses them all, and the next
 //     application always starts on a fresh page.
@@ -20,6 +21,7 @@
 //   "filters":      { "age": 19, "country": "United States" }, (optional)
 //   "sorting":      { "column": "last_name", "direction": "asc" },   (optional)
 //   "limit": 50, "offset": 0,                                  (optional)
+//   "showIncomplete": true,                                    (optional; default false)
 //   "output": "link" | "base64" | "pdf"                        (optional)
 // }
 //
@@ -97,7 +99,6 @@ const QUESTIONS: { n: number; required: boolean; text: string }[] = [
   { n: 8, required: false, text: "What would you say to an LLM grading your app? (we won't use LLMs)" },
 ];
 const QUESTION_COLUMNS = QUESTIONS.map((q) => `application_question_${q.n}`);
-const REQUIRED_COLUMNS = QUESTIONS.filter((q) => q.required).map((q) => `application_question_${q.n}`);
 
 // Profile columns, in display order. Any other column found in the table (that
 // is not an id or a question) is appended automatically under "Other fields".
@@ -122,6 +123,7 @@ const PROFILE_FIELDS: [string, string][] = [
 const FALLBACK_COLUMNS = [
   "id",
   "user_id",
+  "complete",
   ...PROFILE_FIELDS.map(([c]) => c),
   ...QUESTION_COLUMNS,
 ];
@@ -200,6 +202,7 @@ type ExportRequest = {
   requestedBy: string;
   filters: Record<string, unknown>;
   sorting: Sort[];
+  showIncomplete: boolean;
   limit: number | null;
   offset: number;
   output: "link" | "base64" | "pdf";
@@ -247,6 +250,11 @@ function parseRequest(body: Record<string, unknown>, columns: Set<string>): Expo
     }
   }
 
+  const showIncomplete = body.showIncomplete ?? false;
+  if (typeof showIncomplete !== "boolean") {
+    throw new HttpError(400, "showIncomplete must be a boolean.");
+  }
+
   const sorting = parseSorting(body.sorting).map(({ column, direction }) => {
     if (!columns.has(column)) {
       throw new HttpError(400, `Unknown sorting column "${column}". Columns: ${[...columns].join(", ")}`);
@@ -280,6 +288,7 @@ function parseRequest(body: Record<string, unknown>, columns: Set<string>): Expo
     requestedBy,
     filters: filters as Record<string, unknown>,
     sorting,
+    showIncomplete,
     limit,
     offset,
     output: output as ExportRequest["output"],
@@ -311,27 +320,34 @@ function isFilled(value: unknown): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function isComplete(row: Record<string, unknown>): boolean {
-  return REQUIRED_COLUMNS.every((column) => isFilled(row[column]));
+// deno-lint-ignore no-explicit-any
+async function countApplications(
+  db: any,
+  filters: Record<string, unknown>,
+  includeIncomplete: boolean,
+) {
+  let query = db.from(TABLE).select("id", { count: "exact", head: true });
+  if (!includeIncomplete) query = query.eq("complete", true);
+  const { count, error } = await applyFilters(query, filters);
+  if (error) throw new HttpError(500, `Couldn't count applications: ${error.message}`);
+  return count ?? 0;
 }
 
 // deno-lint-ignore no-explicit-any
 async function loadApplications(db: any, req: ExportRequest) {
-  // Total rows that match the filters (complete or not), for the cover page.
-  const { count: matchedCount, error: countError } = await applyFilters(
-    db.from(TABLE).select("id", { count: "exact", head: true }),
-    req.filters,
-  );
-  if (countError) throw new HttpError(500, `Couldn't count applications: ${countError.message}`);
-
+  const [allMatchedCount, completeTotal] = await Promise.all([
+    countApplications(db, req.filters, true),
+    countApplications(db, req.filters, false),
+  ]);
+  const matchedCount = req.showIncomplete ? allMatchedCount : completeTotal;
+  const incompleteTotal = Math.max(0, allMatchedCount - completeTotal);
   const rows: Record<string, unknown>[] = [];
-  let seenComplete = 0; // complete rows passed so far (counts all, for the cover page)
-  const wanted = req.limit;
+  let seen = 0;
 
   for (let from = 0; ; from += MAX_PAGE_ROWS) {
-    let query = applyFilters(db.from(TABLE).select("*"), req.filters);
-    // Cheap pre-filter in SQL; the exact "not blank" check is done below.
-    for (const column of REQUIRED_COLUMNS) query = query.not(column, "is", null).neq(column, "");
+    let query = db.from(TABLE).select("*");
+    if (!req.showIncomplete) query = query.eq("complete", true);
+    query = applyFilters(query, req.filters);
     for (const sort of req.sorting) query = query.order(sort.column, { ascending: sort.ascending });
     if (!req.sorting.some((s) => s.column === "created_at")) query = query.order("created_at", { ascending: true });
     query = query.order("id", { ascending: true }).range(from, from + MAX_PAGE_ROWS - 1);
@@ -341,18 +357,16 @@ async function loadApplications(db: any, req: ExportRequest) {
     if (!data || data.length === 0) break;
 
     for (const row of data as Record<string, unknown>[]) {
-      if (!isComplete(row)) continue; // e.g. a question that is only spaces
-      const position = seenComplete++;
+      const position = seen++;
       if (position < req.offset) continue;
-      if (wanted !== null && rows.length >= wanted) continue;
       rows.push(row);
+      if (req.limit !== null && rows.length >= req.limit) break;
     }
+    if (req.limit !== null && rows.length >= req.limit) break;
     if (data.length < MAX_PAGE_ROWS) break;
   }
 
-  const completeTotal = seenComplete;
-  const incompleteTotal = Math.max(0, (matchedCount ?? 0) - completeTotal);
-  return { rows, matchedCount: matchedCount ?? 0, completeTotal, incompleteTotal };
+  return { rows, matchedCount, completeTotal, incompleteTotal };
 }
 
 // ---- PDF drawing ----------------------------------------------------------
@@ -758,9 +772,18 @@ function formatValue(column: string, value: unknown): string {
   return String(value);
 }
 
-function describeFilters(filters: Record<string, unknown>): string[] {
+function describeFilters(
+  filters: Record<string, unknown>,
+  showIncomplete: boolean,
+): string[] {
   const entries = Object.entries(filters);
-  if (entries.length === 0) return ["(none) — all complete applications"];
+  if (entries.length === 0) {
+    return [
+      showIncomplete
+        ? "(none) — all applications"
+        : "(none) — all completed applications",
+    ];
+  }
   return entries.map(([column, value]) => `${column}  ${describeCondition(value)}`);
 }
 
@@ -782,6 +805,7 @@ async function buildPdf(
     requestedBy: string;
     filters: Record<string, unknown>;
     sorting: Sort[];
+    showIncomplete: boolean;
     limit: number | null;
     offset: number;
     matchedCount: number;
@@ -823,18 +847,24 @@ async function buildPdf(
   w.sectionBar("What is in this PDF");
   const shown = info.limit !== null || info.offset > 0;
   w.field("Applications included", String(rows.length));
-  w.field("Complete applications matching", String(info.completeTotal));
-  w.field("Incomplete (excluded)", `${info.incompleteTotal}  — questions 1-4 must all be filled in`);
-  w.field("Matched the filters in total", String(info.matchedCount));
+  w.field("Applications matching filters", String(info.matchedCount));
+  w.field("Completed applications matching filters", String(info.completeTotal));
+  w.field(
+    info.showIncomplete
+      ? "Incomplete applications matching filters"
+      : "Incomplete applications excluded",
+    String(info.incompleteTotal),
+  );
+  w.field("Show incomplete applications", info.showIncomplete ? "Yes" : "No");
   if (shown) {
     w.field(
       "Batch",
-      `offset ${info.offset}${info.limit !== null ? `, limit ${info.limit}` : ""} (of the complete applications, in sort order)`,
+      `offset ${info.offset}${info.limit !== null ? `, limit ${info.limit}` : ""} (in sort order)`,
     );
   }
 
   w.sectionBar("Filters and sorting");
-  const filterLines = describeFilters(info.filters);
+  const filterLines = describeFilters(info.filters, info.showIncomplete);
   filterLines.forEach((line, i) => w.field(i === 0 ? "Filters" : "", line));
   const sortLines = info.sorting.length
     ? info.sorting.map((s) => `${s.column} ${s.ascending ? "ascending" : "descending"}`)
@@ -858,7 +888,7 @@ async function buildPdf(
   );
 
   // ---- one application per page group ----
-  const known = new Set(["id", "user_id", ...QUESTION_COLUMNS, ...PROFILE_FIELDS.map(([c]) => c)]);
+  const known = new Set(["id", "user_id", "complete", ...QUESTION_COLUMNS, ...PROFILE_FIELDS.map(([c]) => c)]);
   rows.forEach((row, index) => {
     const name = [row.preferred_first_name, row.last_name].filter(isFilled).join(" ") || "(no name)";
     w.runningHeader = `${name} — ${String(row.id)}`;
@@ -901,6 +931,13 @@ async function buildPdf(
     w.textBox(MARGIN, w.y - 14, CONTENT_W, 14, cells.join(ROW_DELIMITER));
     w.y -= 14 + 6;
 
+    if (row.complete !== true) {
+      w.field(
+        "INCOMPLETE APPLICATION",
+        "This application has not been marked complete.",
+      );
+    }
+
     w.field("application_id", String(row.id ?? ""), { mono: true, copy: true });
     w.field("user_id", formatValue("user_id", row.user_id), { mono: true, copy: true });
 
@@ -923,7 +960,12 @@ async function buildPdf(
 
   if (rows.length === 0) {
     w.y -= 20;
-    w.text("No complete applications matched this request.", { font: fonts.bold, size: 12 });
+    w.text(
+      info.showIncomplete
+        ? "No applications matched this request."
+        : "No completed applications matched this request.",
+      { font: fonts.bold, size: 12 },
+    );
   }
 
   // ---- footers: "Page X of Y" on every page ----
@@ -1019,6 +1061,7 @@ Deno.serve(async (request: globalThis.Request) => {
       requestedBy: req.requestedBy,
       filters: req.filters,
       sorting: req.sorting,
+      showIncomplete: req.showIncomplete,
       limit: req.limit,
       offset: req.offset,
       matchedCount,
@@ -1035,6 +1078,7 @@ Deno.serve(async (request: globalThis.Request) => {
         requestedAt: requestedAt.toISOString(),
         filters: req.filters,
         sorting: req.sorting,
+        showIncomplete: req.showIncomplete,
         included: rows.length,
         pages,
         output: req.output,
@@ -1048,7 +1092,9 @@ Deno.serve(async (request: globalThis.Request) => {
       filename,
       applications_included: rows.length,
       complete_matching: completeTotal,
-      incomplete_excluded: incompleteTotal,
+      incomplete_matching: incompleteTotal,
+      incomplete_excluded: req.showIncomplete ? 0 : incompleteTotal,
+      show_incomplete: req.showIncomplete,
       pages,
       characters_replaced_with_question_mark: replacedCharacters,
     };

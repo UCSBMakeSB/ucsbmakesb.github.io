@@ -139,9 +139,9 @@ export default function Application() {
       <h1>Application</h1>
       <p className="portal-intro">
         Complete your application for MakeSB 2027. Applications are accepted
-        until {APPLICATION_DEADLINE}. For your application to be considered,
-        all required fields must be completed. We recommend that you also save
-        these responses in another place for safe keeping.
+        until {APPLICATION_DEADLINE}. For your application to be considered, all
+        required fields must be completed. We recommend that you also save these
+        responses in another place for safe keeping.
         <br />
         <br />
         Upload or replace your resume from your{" "}
@@ -234,11 +234,11 @@ export default function Application() {
           className="portal-completion-card"
           aria-labelledby="completion-heading"
         >
-          <h2 id="completion-heading">Mark as Complete</h2>
+          <h2 id="completion-heading">Completion (Submission)</h2>
           <p>
             {account.complete
               ? "Your application is marked complete and ready for review. Mark it incomplete if you need to make changes."
-              : "Marking your application complete lets reviewers begin reviewing it. You can mark it incomplete later to make changes."}
+              : "Marking your application as complete lets reviewers begin reviewing it. You can mark it incomplete later to make changes."}
           </p>
           {!account.complete && !requiredAnswersComplete && (
             <p className="portal-completion-warning" role="alert">
