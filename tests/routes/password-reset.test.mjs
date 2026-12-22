@@ -24,6 +24,12 @@ describe("password reset request validation", () => {
     assert.equal(db.resetRequests.length, 0);
   });
 
+  it("rejects JSON that is not an object", async () => {
+    const response = await POST(jsonRequest("/api/auth/password-reset", { raw: "null" }));
+    assert.equal(response.status, 400);
+    assert.equal(db.resetRequests.length, 0);
+  });
+
   it("rejects missing, blank, malformed, non-string, and oversize emails before doing any work", async () => {
     const tooLong = `${"a".repeat(250)}@ucsb.edu`;
     const bad = [undefined, null, "", "   ", "not-an-email", "a@b", "two words@ucsb.edu", 123, {}, ["a@b.co"], tooLong];
@@ -45,12 +51,12 @@ describe("password reset request validation", () => {
     assert.deepEqual(await unknown.json(), { message: GENERIC_MESSAGE });
   });
 
-  it("normalizes the email and points the link at the auth callback", async () => {
+  it("normalizes the email and points the link at the reset page", async () => {
     const response = await request({ email: "  Alice@UCSB.edu " });
     assert.equal(response.status, 200);
     assert.equal(db.resetRequests.length, 1);
     assert.equal(db.resetRequests[0].email, "alice@ucsb.edu");
-    assert.equal(db.resetRequests[0].redirectTo, "http://localhost:3000/auth/callback?next=/auth/reset");
+    assert.equal(db.resetRequests[0].redirectTo, "http://localhost:3000/auth/reset");
   });
 
   it("is rate limited per IP, with Retry-After, and sends nothing", async () => {

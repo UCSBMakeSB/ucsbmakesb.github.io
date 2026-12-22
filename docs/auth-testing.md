@@ -24,6 +24,11 @@ Setup:
 3. Dashboard settings on the test project (these mirror what production needs):
    - Auth > Sign In / Providers > Email: "Confirm email" ON; password minimum length 12 with lowercase, uppercase, digits and symbols required; "Secure password change" ON.
    - Auth > URL Configuration: site URL and redirect URLs for localhost and production.
+   - Auth > Email Templates > Reset Password: use the contents of
+     `supabase/templates/password-reset.html`. This template sends a one-time
+     token hash directly to the reset page, so the link works across browsers.
+     Template customization availability depends on the project's email
+     provider and plan.
    - Optional: `supabase/auth-hook-before-user-created.sql` (see the file). The
      function is `SECURITY DEFINER` because `application_drafts` intentionally
      has RLS enabled with no public policies.
@@ -65,3 +70,14 @@ Needs a real emailed link, so it is not automated live.
 3. Click the confirmation link in the new inbox.
 4. The application row's email now equals the new address, and Settings shows it.
 5. Try the same with an address another application already uses: expect 409.
+
+## Manual check: password reset
+
+Needs a real emailed link, so it is not automated live.
+
+1. Request a reset from the sign-in page in one browser.
+2. Open the email link in a different browser or device. The reset form should
+   load, and merely opening it must not consume the token.
+3. Set a new password, then sign in with it.
+4. Request another link and let it expire before submitting the form; expect a
+   reset-link notice with a way to request a fresh link.

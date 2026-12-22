@@ -1,39 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getSupabaseBrowser } from "../../../lib/supabase-browser";
 import { getPasswordError, PASSWORD_REQUIREMENTS } from "../../../lib/password-policy.js";
 
 export default function ResetPasswordPage() {
+  const [tokenHash, setTokenHash] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [status, setStatus] = useState("checking");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    let active = true;
-    getSupabaseBrowser()
-      .auth.getUser()
-      .then(({ data: { user }, error }) => {
-        if (!active) return;
-        if (error || !user) {
-          setStatus("error");
-          setMessage("This password reset link is invalid or has expired.");
-          return;
-        }
-        setStatus("ready");
-      })
-      .catch((error) => {
-        console.error("Password reset session check failed:", error);
-        if (active) {
-          setStatus("error");
-          setMessage("This password reset link is invalid or has expired.");
-        }
-      });
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const nextTokenHash = fragment.get("token_hash");
+    const type = fragment.get("type");
 
-    return () => {
-      active = false;
-    };
+    if (!nextTokenHash || type !== "recovery") {
+      setStatus("error");
+      setMessage("This password reset link is invalid or has expired.");
+      return;
+    }
+
+    setTokenHash(nextTokenHash);
+    setStatus("ready");
   }, []);
 
   async function handleSubmit(event) {
@@ -52,22 +41,49 @@ export default function ResetPasswordPage() {
 
     setStatus("submitting");
     setMessage("");
-    const { error } = await getSupabaseBrowser().auth.updateUser({ password });
-    if (error) {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+    try {
+      const response = await fetch("/api/auth/password-reset/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tokenHash,
+          password,
+          confirmPassword,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (
+          data.code === "reset_link_invalid" ||
+          data.code === "reset_verification_failed" ||
+          data.code === "reset_update_failed"
+        ) {
+          setTokenHash("");
+        }
+        setStatus("error");
+        setMessage(
+          data.error || "We couldn't update your password. Please try again.",
+        );
+        return;
+      }
+
+      setTokenHash("");
+      setStatus("success");
+      setMessage("Your password has been updated. Redirecting to sign in...");
+      window.setTimeout(() => window.location.replace("/login"), 1200);
+    } catch (error) {
       console.error("Password reset failed:", error);
+      setTokenHash("");
       setStatus("error");
       setMessage(
-        error.message.toLowerCase().includes("expired")
-          ? "This password reset link has expired. Please request a new one."
-          : "We couldn't update your password. Please request a new reset link.",
+        "We couldn't confirm the reset. Reopen the email link or request a new one.",
       );
-      return;
     }
-
-    await getSupabaseBrowser().auth.signOut();
-    setStatus("success");
-    setMessage("Your password has been updated. Redirecting to sign in...");
-    window.setTimeout(() => window.location.replace("/login"), 1200);
   }
 
   if (status === "checking") {
@@ -93,7 +109,7 @@ export default function ResetPasswordPage() {
           <p className="auth-message" role="alert">{message}</p>
         )}
 
-        {status !== "error" || password || confirmPassword ? (
+        {tokenHash && status !== "success" ? (
           <form className="auth-form" onSubmit={handleSubmit}>
             <label className="auth-field" htmlFor="reset-password">
               <span>New password</span>
@@ -128,11 +144,18 @@ export default function ResetPasswordPage() {
             >
               {status === "submitting" ? "Updating password..." : "Update password"}
             </button>
-            {status === "success" && (
-              <p className="auth-success" role="status">{message}</p>
-            )}
           </form>
         ) : null}
+
+        {status === "success" && (
+          <p className="auth-success" role="status">{message}</p>
+        )}
+
+        {status === "error" && !tokenHash && (
+          <p className="auth-footer">
+            Return to <a href="/login">sign in</a> to request a new reset link.
+          </p>
+        )}
       </section>
     </main>
   );

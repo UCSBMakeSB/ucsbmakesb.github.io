@@ -119,7 +119,7 @@ test('signup explains invalid passwords before making a request', async () => {
 test('password reset explains invalid passwords before making a request', async () => {
   await checkAuthPasswordErrors(
     resetCode,
-    (password) => [password, password, 'ready', ''],
+    (password) => ['valid-token-hash', password, password, 'ready', ''],
     '../../../lib',
   );
 });

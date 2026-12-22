@@ -1,5 +1,5 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import {
   getClientIp,
   getEmailIdentifier,
@@ -13,14 +13,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESET_MESSAGE =
   "If an account exists for that email, you'll receive a password reset link shortly.";
 
-function rateLimitedResponse(result) {
-  const body = rateLimitResponse(result);
-  return NextResponse.json(body, {
-    status: 429,
-    headers: { "Retry-After": String(body.retryAfterSeconds) },
-  });
-}
-
 function getAuthClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -31,7 +23,19 @@ function getAuthClient() {
   }
 
   return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      flowType: "implicit",
+    },
+  });
+}
+
+function rateLimitedResponse(result) {
+  const body = rateLimitResponse(result);
+  return NextResponse.json(body, {
+    status: 429,
+    headers: { "Retry-After": String(body.retryAfterSeconds) },
   });
 }
 
@@ -40,6 +44,9 @@ export async function POST(request) {
   try {
     body = await request.json();
   } catch {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
@@ -61,7 +68,7 @@ export async function POST(request) {
 
   try {
     const { error } = await getAuthClient().auth.resetPasswordForEmail(email, {
-      redirectTo: new URL("/auth/callback?next=/auth/reset", request.url).toString(),
+      redirectTo: new URL("/auth/reset", request.url).toString(),
     });
 
     if (error) {

@@ -21,6 +21,10 @@ export async function GET(request) {
   const recovery = next === "/auth/reset";
   const code = request.nextUrl.searchParams.get("code");
   if (!code) {
+    if (recovery) {
+      return linkNotUsable(request, { recovery });
+    }
+
     const url = new URL("/auth/recover", request.url);
     const missingCode = request.nextUrl.searchParams.get("error") === "missing_code";
     const expired = request.nextUrl.searchParams.get("error_code") === "otp_expired";
@@ -48,6 +52,10 @@ export async function GET(request) {
     return linkNotUsable(request, { recovery });
   }
 
+  if (recovery) {
+    return NextResponse.redirect(new URL(next, request.url));
+  }
+
   const admin = getSupabaseAdmin();
   const { data: application, error: applicationLookupError } = await admin
     .from("applications")
@@ -70,10 +78,6 @@ export async function GET(request) {
       console.error("Auth callback email sync failed:", applicationUpdateError);
       return NextResponse.redirect(new URL("/auth?error=email_sync_failed", request.url));
     }
-  }
-
-  if (recovery) {
-    return NextResponse.redirect(new URL(next, request.url));
   }
 
   // No application on the account yet: link the pending draft. The claim route

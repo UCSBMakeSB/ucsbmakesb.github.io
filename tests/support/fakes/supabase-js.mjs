@@ -26,6 +26,15 @@ export function createClient() {
         if (!sessionUser) {
           return { data: null, error: { message: "Auth session missing!", status: 400 } };
         }
+        if (attributes.password) {
+          const failure = db.failures.get("auth.updateUser");
+          if (failure) {
+            db.failures.delete("auth.updateUser");
+            return { data: null, error: failure };
+          }
+          sessionUser.password = attributes.password;
+          db.calls.push({ type: "auth.updateUser.password", userId: sessionUser.id });
+        }
         if (attributes.email) {
           const email = attributes.email.toLowerCase();
           const taken = [...db.users.values()].some(
@@ -48,6 +57,37 @@ export function createClient() {
           });
         }
         return { data: { user: publicUser(sessionUser) }, error: null };
+      },
+
+      async verifyOtp({ token_hash: tokenHash, type }) {
+        const failure = db.failures.get("auth.verifyOtp");
+        if (failure) {
+          db.failures.delete("auth.verifyOtp");
+          return { data: { user: null, session: null }, error: failure };
+        }
+        const entry = db.recoveryTokens.get(tokenHash);
+        if (
+          type !== "recovery" ||
+          !entry ||
+          entry.used ||
+          entry.error ||
+          !db.users.has(entry.userId)
+        ) {
+          return {
+            data: { user: null, session: null },
+            error: entry?.error ?? {
+              message: "Invalid or expired recovery token",
+              code: "otp_expired",
+              status: 403,
+            },
+          };
+        }
+        entry.used = true;
+        sessionUser = db.users.get(entry.userId);
+        return {
+          data: { user: publicUser(sessionUser), session: {} },
+          error: null,
+        };
       },
 
       async resetPasswordForEmail(email, options = {}) {
@@ -90,7 +130,38 @@ export function createClient() {
         return { data: {}, error: null };
       },
 
-      async verifyOtp({ email, token, type }) {
+      async verifyOtp({ email, token, token_hash: tokenHash, type }) {
+        if (tokenHash !== undefined) {
+          const failure = db.failures.get("auth.verifyOtp");
+          if (failure) {
+            db.failures.delete("auth.verifyOtp");
+            return { data: { user: null, session: null }, error: failure };
+          }
+          const entry = db.recoveryTokens.get(tokenHash);
+          if (
+            type !== "recovery" ||
+            !entry ||
+            entry.used ||
+            entry.error ||
+            !db.users.has(entry.userId)
+          ) {
+            return {
+              data: { user: null, session: null },
+              error: entry?.error ?? {
+                message: "Invalid or expired recovery token",
+                code: "otp_expired",
+                status: 403,
+              },
+            };
+          }
+          entry.used = true;
+          sessionUser = db.users.get(entry.userId);
+          return {
+            data: { user: publicUser(sessionUser), session: {} },
+            error: null,
+          };
+        }
+
         const normalizedEmail = email.toLowerCase();
         const user = [...db.users.values()].find(
           (candidate) => candidate.email === normalizedEmail,

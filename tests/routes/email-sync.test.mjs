@@ -49,6 +49,11 @@ describe("auth callback: email synchronization after confirmation", () => {
     );
   });
 
+  it("sends password-recovery links without a code to the reset-link notice", async () => {
+    const response = await callback("?error=missing_code&next=/auth/reset");
+    assert.equal(redirectPath(response), "/login?notice=reset_link");
+  });
+
   it("a code that cannot be exchanged (e.g. opened in a different browser) goes to /login with a notice, not an error", async () => {
     const response = await callback("?code=bogus");
     assert.equal(redirectPath(response), "/login?notice=confirm_link");
@@ -111,9 +116,12 @@ describe("auth callback: email synchronization after confirmation", () => {
     assert.equal(redirectPath(response), "/auth?error=email_sync_failed");
   });
 
-  it("password-recovery links continue to /auth/reset after syncing", async () => {
+  it("password-recovery links skip application syncing and continue to /auth/reset", async () => {
+    failNext("applications.select");
     const response = await callback("?code=good-code&next=/auth/reset");
     assert.equal(redirectPath(response), "/auth/reset");
+    assert.equal(db.queries.some((query) => query.table === "applications"), false);
+    assert.ok(db.failures.has("applications.select"), "recovery must not consume an application lookup failure");
   });
 
   it("ignores any other `next` value (no open redirect)", async () => {
