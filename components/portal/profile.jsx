@@ -32,6 +32,10 @@ export default function Profile() {
   const { account, setAccount } = usePortalAccount();
   const [feedback, setFeedback] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [resumeFeedback, setResumeFeedback] = useState(null);
+  const [resumeSaving, setResumeSaving] = useState(false);
+  const [hasResumeFile, setHasResumeFile] = useState(false);
+  const resumeField = formFields.find((field) => field.name === "resume");
 
   function getDefaultValue(field) {
     if (field.name === "preferredFirstName") return account.firstName;
@@ -84,9 +88,40 @@ export default function Profile() {
     }
   }
 
+  async function uploadResume(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setResumeSaving(true);
+    setResumeFeedback(null);
+
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        body: new FormData(form),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const fields = Object.entries(data.fields ?? {}).map(
+          ([field, message]) => `${field}: ${message}`,
+        );
+        throw new Error(
+          fields.join(" ") || data.error || "Couldn't upload your resume.",
+        );
+      }
+
+      setAccount((current) => ({ ...current, ...data.account }));
+      setHasResumeFile(false);
+      form.reset();
+      setResumeFeedback("Resume uploaded.");
+    } catch (error) {
+      setResumeFeedback(error.message);
+    } finally {
+      setResumeSaving(false);
+    }
+  }
+
   return (
     <main id="account-main" className="portal-main portal-profile">
-      <p className="portal-eyebrow">MakeSB 2027 / Your account</p>
       <h1>Profile</h1>
       <p className="portal-intro">
         View and update the information on your applicant profile.
@@ -133,6 +168,50 @@ export default function Profile() {
           {saving ? "Saving..." : "Save changes"}
         </button>
       </form>
+      <section className="portal-form-section">
+        <div className="portal-card-heading">
+          <h2>Resume</h2>
+          <p>Upload or replace your resume. PDF, DOC, or DOCX, up to 4 MB.</p>
+        </div>
+        <form
+          className="portal-profile-form portal-resume-form"
+          onChange={(event) =>
+            setHasResumeFile(Boolean(event.target.files?.length))
+          }
+          onSubmit={uploadResume}
+        >
+          <FieldRenderer
+            portal
+            field={{
+              ...resumeField,
+              label: "Upload or replace your resume",
+              requirement: "optional",
+              existingFileName: account.resume?.name,
+            }}
+          />
+          {resumeFeedback && (
+            <p
+              className={
+                resumeFeedback === "Resume uploaded."
+                  ? "portal-success"
+                  : "portal-error"
+              }
+              role={
+                resumeFeedback === "Resume uploaded." ? "status" : "alert"
+              }
+            >
+              {resumeFeedback}
+            </p>
+          )}
+          <button
+            className="portal-button"
+            type="submit"
+            disabled={resumeSaving || !hasResumeFile}
+          >
+            {resumeSaving ? "Uploading..." : "Upload resume"}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }

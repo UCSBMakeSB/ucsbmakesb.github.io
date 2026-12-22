@@ -6,6 +6,7 @@ create table if not exists public.applications (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
   user_id uuid references auth.users(id) on delete cascade,
+  complete boolean not null default false,
 
   preferred_first_name text not null,
   last_name text not null,
@@ -36,6 +37,27 @@ create table if not exists public.applications (
   application_question_7 text,
   application_question_8 text
 );
+
+do $$
+begin
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'applications'
+      and column_name = 'complete'
+  ) then
+    alter table public.applications
+      add column complete boolean not null default false;
+    update public.applications
+    set complete = true
+    where nullif(btrim(application_question_1), '') is not null
+      and nullif(btrim(application_question_2), '') is not null
+      and nullif(btrim(application_question_3), '') is not null
+      and nullif(btrim(application_question_4), '') is not null;
+  end if;
+end;
+$$;
 
 -- One application per email, case-insensitive.
 create unique index if not exists applications_email_unique

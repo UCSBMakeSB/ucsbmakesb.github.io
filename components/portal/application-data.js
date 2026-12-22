@@ -90,10 +90,9 @@ export const applicationGroups = [
 ];
 
 export const applicationSupplements = {
-  title: "Supplements",
-  description: "Extra materials to support and confirm your application.",
+  title: "Waiver",
+  description: "Review and accept the MakeSB waiver.",
   fields: [
-    formFields.find((field) => field.name === "resume"),
     formFields.find((field) => field.name === "waiver"),
   ],
 };

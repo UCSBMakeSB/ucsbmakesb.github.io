@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getSupabaseBrowser } from "../lib/supabase-browser";
+import { ApplyLink } from "./apply-link";
 
 const links = [
   ["about", "About"],
@@ -119,6 +120,7 @@ export function Header({ fixed = false }) {
         >
           {isAuthenticated ? "Access Portal" : "Portal Login"}
         </Link>
+        <ApplyLink className="header-apply" />
       </div>
     </header>
   );

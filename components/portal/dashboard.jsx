@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PortalTimeline } from "./timeline";
+import { APPLICATION_DEADLINE } from "../../lib/deadline";
 
 const competitionStart = new Date("2027-01-16T03:00:00Z");
 const units = ["months", "weeks", "days", "hours", "minutes", "seconds"];
@@ -56,7 +57,6 @@ export function Dashboard() {
         aria-labelledby="countdown-heading"
       >
         <div className="portal-countdown-overlay">
-          <p className="portal-eyebrow">MakeSB 2027</p>
           <h1 id="countdown-heading">Until we make together</h1>
           <p className="portal-countdown-date">
             January 15, 2027 · 7:00 PM Pacific
@@ -73,7 +73,9 @@ export function Dashboard() {
           </div>
         </div>
       </section>
-      <h1 className="portal-duedate-banner">Applications are closed. Watch here for decisions!</h1>
+      <aside className="portal-closed-banner" aria-label="Application deadline">
+        Applications are accepted until {APPLICATION_DEADLINE}.
+      </aside>
       <PortalTimeline />
     </main>
   );

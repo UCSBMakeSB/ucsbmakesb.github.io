@@ -2,6 +2,7 @@ import "../css/styles.css";
 import "../css/team.css";
 import "../css/apply.css";
 import "../css/auth.css";
+import "../css/decisions.css";
 
 import { hand, mono, serif, sans } from "./fonts";
 

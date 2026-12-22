@@ -2,8 +2,9 @@ import { FaqSection } from "../components/faq-section";
 import { Header, Footer } from "../components/page-layout";
 import { TeamGrid } from "../components/team-grid";
 import { SponsorsSection } from "../components/sponsors-section";
-import { Schedule } from "../components/schedule";
 import { HomeScrollReset } from "../components/home-scroll-reset";
+import { ApplyLink } from "../components/apply-link";
+import { APPLICATION_DEADLINE } from "../lib/deadline";
 
 import Image from "next/image";
 
@@ -53,14 +54,15 @@ export default function HomePage() {
               </nav>
             </div>
             <div className="hero-actions">
+              <ApplyLink className="apply-button">
+                Apply to MakeSB <span aria-hidden="true">↗</span>
+              </ApplyLink>
               <a className="sponsor-link" href={sponsorUrl}>
                 Sponsor MakeSB <span aria-hidden="true">→</span>
               </a>
             </div>
           </div>
         </section>
-
-        
 
         {/* id is travel-funded (not "travel") because #travel is the Flights and housing section below. */}
         {/* <section
@@ -74,10 +76,14 @@ export default function HomePage() {
           </p>
         </section> */}
 
-        <section className="deadline-banner" aria-label="Application deadline">
+        <section className="deadline-banner" aria-label="Applications">
           <p>
-            <strong>Applications are closed!</strong>
-            <span>Applicants: check your portal for decisions.</span>
+            <strong>Applications are open, and DECISIONS ARE OUT!</strong>
+            <span>
+              If you've already applied, check your portal for decisions!
+              Otherwise, apply by {APPLICATION_DEADLINE}.
+            </span>
+            <span>New applications are reviewed on a rolling basis.</span>
           </p>
         </section>
 
@@ -272,25 +278,6 @@ export default function HomePage() {
         <FaqSection />
 
         <SponsorsSection />
-{/* 
-        <section
-          id="contact"
-          className="page-section"
-          aria-labelledby="contact-title"
-        >
-          <div className="page-section-inner">
-            <h2 id="contact-title">Apply Here</h2>
-            <p className="lead">
-              Applications are closed.
-            </p>
-            <ApplyLink className="apply-button">
-              Apply to MakeSB <span aria-hidden="true">↗</span>
-            </ApplyLink>
-            <a className="sponsor-link" href={sponsorUrl}>
-              Sponsor MakeSB <span aria-hidden="true">→</span>
-            </a>
-          </div>
-        </section> */}
 
         <section
           id="team"

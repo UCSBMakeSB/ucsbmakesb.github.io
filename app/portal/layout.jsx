@@ -23,6 +23,10 @@ const pages = [
     href: "/portal/application",
   },
   {
+    title: "Decision",
+    href: "/portal/decision",
+  },
+  {
     title: "Account settings",
     href: "/portal/settings",
   },

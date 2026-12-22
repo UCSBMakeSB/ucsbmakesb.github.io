@@ -78,10 +78,12 @@ describe("unauthenticated API requests", () => {
     assert.equal(db.tables.application_drafts[0].claimed_at, null);
   });
 
-  it("the retired /api/apply endpoint no longer writes anything", async () => {
+  it("/api/apply creates a pending draft without an authenticated session", async () => {
     const response = await legacyApply.POST(formRequest("/api/apply", validApplicationForm()));
-    assert.equal(response.status, 410);
-    assert.equal(snapshot(), before);
+    assert.equal(response.status, 201);
+    assert.equal(db.tables.application_drafts.length, 2);
+    assert.equal(db.tables.applications.length, 1);
+    assert.notEqual(snapshot(), before);
   });
 
   it("the signup preflight is intentionally public (no session needed)", async () => {

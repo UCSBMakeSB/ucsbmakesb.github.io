@@ -18,7 +18,9 @@ Runs against a real Supabase project and a running copy of the site (`tests/e2e/
 Setup:
 
 1. Create a new Supabase project and a new Upstash Redis DB for testing.
-2. Apply `supabase/schema.sql` to it.
+2. Apply the schema scripts in order: `supabase/schema.sql`,
+   `supabase/deadlines.sql`, `supabase/decisions.sql`, then
+   `supabase/participants.sql`.
 3. Dashboard settings on the test project (these mirror what production needs):
    - Auth > Sign In / Providers > Email: "Confirm email" ON; password minimum length 12 with lowercase, uppercase, digits and symbols required; "Secure password change" ON.
    - Auth > URL Configuration: site URL and redirect URLs for localhost and production.
