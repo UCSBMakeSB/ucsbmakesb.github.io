@@ -11,7 +11,9 @@ export const runtime = "nodejs";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESET_MESSAGE =
-  "If an account exists for that email, you'll receive a password reset link shortly.";
+  "If an eligible account exists for that email, a password reset link will be sent shortly. Check your spam or junk folder if it doesn't arrive.";
+const SUPABASE_RESET_RATE_LIMIT_MESSAGE =
+  "Please wait 10 seconds before trying again.";
 
 function getAuthClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -37,6 +39,23 @@ function rateLimitedResponse(result) {
     status: 429,
     headers: { "Retry-After": String(body.retryAfterSeconds) },
   });
+}
+
+function isSupabaseEmailRateLimit(error) {
+  return error?.code === "over_email_send_rate_limit";
+}
+
+function supabaseRateLimitedResponse() {
+  return NextResponse.json(
+    {
+      code: "password_reset_email_rate_limited",
+      error: SUPABASE_RESET_RATE_LIMIT_MESSAGE,
+    },
+    {
+      status: 429,
+      headers: { "Retry-After": "10" },
+    },
+  );
 }
 
 export async function POST(request) {
@@ -68,10 +87,13 @@ export async function POST(request) {
 
   try {
     const { error } = await getAuthClient().auth.resetPasswordForEmail(email, {
-      redirectTo: new URL("/auth/reset", request.url).toString(),
+      redirectTo: new URL("/auth/reset", request.nextUrl.origin).toString(),
     });
 
     if (error) {
+      if (isSupabaseEmailRateLimit(error)) {
+        return supabaseRateLimitedResponse();
+      }
       console.error("Password reset request failed:", error);
       return NextResponse.json(
         { error: "We couldn't process your request. Please try again." },
@@ -79,6 +101,9 @@ export async function POST(request) {
       );
     }
   } catch (error) {
+    if (isSupabaseEmailRateLimit(error)) {
+      return supabaseRateLimitedResponse();
+    }
     console.error("Password reset request failed:", error);
     return NextResponse.json(
       { error: "We couldn't process your request. Please try again." },

@@ -1,13 +1,14 @@
 import "../support/helpers.mjs";
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { NextRequest } from "next/server";
 import { jsonRequest } from "../support/helpers.mjs";
 import { addUser, db, failNext, resetDb } from "../support/fakes/db.mjs";
 
 const { POST } = await import("../../app/api/auth/password-reset/route.js");
 
 const GENERIC_MESSAGE =
-  "If an account exists for that email, you'll receive a password reset link shortly.";
+  "If an eligible account exists for that email, a password reset link will be sent shortly. Check your spam or junk folder if it doesn't arrive.";
 
 describe("password reset request validation", () => {
   beforeEach(() => {
@@ -59,6 +60,29 @@ describe("password reset request validation", () => {
     assert.equal(db.resetRequests[0].redirectTo, "http://localhost:3000/auth/reset");
   });
 
+  it("uses the origin of the request for localhost, production, and Vercel preview reset links", async () => {
+    const origins = [
+      "http://localhost:3000",
+      "https://makesb.org",
+      "https://makesb-preview-branch-team.vercel.app",
+    ];
+
+    for (const origin of origins) {
+      const request = new NextRequest(`${origin}/api/auth/password-reset`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "alice@ucsb.edu" }),
+      });
+      const response = await POST(request);
+
+      assert.equal(response.status, 200);
+      assert.equal(
+        db.resetRequests.at(-1).redirectTo,
+        `${origin}/auth/reset`,
+      );
+    }
+  });
+
   it("is rate limited per IP, with Retry-After, and sends nothing", async () => {
     db.rateLimited.add("passwordResetIp");
     const response = await request({ email: "alice@ucsb.edu" });
@@ -88,5 +112,22 @@ describe("password reset request validation", () => {
     assert.equal(response.status, 500);
     const text = JSON.stringify(await response.json());
     assert.ok(!text.toLowerCase().includes("smtp"));
+  });
+
+  it("explains Supabase's per-email reset rate limit and tells the user to wait 10 seconds", async () => {
+    failNext("auth.resetPasswordForEmail", {
+      status: 429,
+      code: "over_email_send_rate_limit",
+      message: "For security purposes, you can only request this after 8 seconds.",
+    });
+
+    const response = await request({ email: "alice@ucsb.edu" });
+
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get("retry-after"), "10");
+    assert.deepEqual(await response.json(), {
+      code: "password_reset_email_rate_limited",
+      error: "Please wait 10 seconds before trying again.",
+    });
   });
 });
