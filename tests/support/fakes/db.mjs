@@ -21,6 +21,7 @@ export const db = {
   accessTokens: new Map(), // access token -> auth user ID
   currentUserId: null,
   codes: new Map(), // auth code -> { userId } | { error }
+  recoveryTokens: new Map(), // token hash -> { userId, used?, error? }
   rateLimited: new Set(), // limiter names that currently deny
   failures: new Map(), // "table.op" -> error (consumed once)
   queries: [],
@@ -50,6 +51,7 @@ export function resetDb() {
   db.accessTokens.clear();
   db.currentUserId = null;
   db.codes.clear();
+  db.recoveryTokens.clear();
   db.rateLimited.clear();
   db.failures.clear();
   db.queries.length = 0;
