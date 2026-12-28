@@ -76,6 +76,9 @@ export function Dashboard() {
       <aside className="portal-closed-banner" aria-label="Application deadline">
         Applications are accepted until {APPLICATION_DEADLINE}.
       </aside>
+      <p className="portal-timeline-note">
+        We&apos;ve updated the timeline below. Check it out!
+      </p>
       <PortalTimeline />
     </main>
   );
