@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePortalAccount } from "./account";
 import { PortalTimeline } from "./timeline";
 import { APPLICATION_DEADLINE } from "../../lib/deadline";
 
@@ -41,6 +43,7 @@ function getCountdown(now) {
 }
 
 export function Dashboard() {
+  const { account } = usePortalAccount();
   const [countdown, setCountdown] = useState(null);
 
   useEffect(() => {
@@ -74,7 +77,16 @@ export function Dashboard() {
         </div>
       </section>
       <aside className="portal-closed-banner" aria-label="Application deadline">
-        Applications are accepted until {APPLICATION_DEADLINE}.
+        {account.complete || account.applicationReviewed ? (
+          <>Applications are accepted until {APPLICATION_DEADLINE}.</>
+        ) : (
+          <>
+            <strong>Your application isn't finished yet.</strong> Answer the
+            short questions and press "Mark as complete" by{" "}
+            {APPLICATION_DEADLINE}.{" "}
+            <Link href="/portal/application">Finish my application</Link>
+          </>
+        )}
       </aside>
       <PortalTimeline />
     </main>

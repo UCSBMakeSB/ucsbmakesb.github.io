@@ -68,7 +68,7 @@ export default async function Apply({ searchParams }) {
         .eq("user_id", user.id)
         .maybeSingle();
       if (error) console.error("Apply page application lookup failed:", error);
-      if (application) redirect("/portal/profile");
+      if (application) redirect("/portal/application");
 
       const { notice } = (await searchParams) ?? {};
       return <NoApplication notice={notice} />;
