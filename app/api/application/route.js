@@ -17,10 +17,18 @@ const QUESTION_FIELDS = [
   "application_question_8",
 ];
 
-const REQUIRED_QUESTION_FIELDS = new Set(
-  APPLICATION_COMPLETION_QUESTION_FIELDS,
-);
 const MAX_QUESTION_LENGTH = 10000;
+
+function applicationLockedResponse() {
+  return NextResponse.json(
+    {
+      code: "application_marked_complete",
+      error:
+        "Mark your application incomplete before making changes, then mark it complete again when it is ready for review.",
+    },
+    { status: 409 },
+  );
+}
 
 async function getAuthenticatedUser() {
   const supabase = await getSupabaseServer();
@@ -117,12 +125,17 @@ async function updateApplicationCompletion(user, complete) {
     }
   }
 
-  const { data: application, error } = await supabase
+  let update = supabase
     .from("applications")
     .update({ complete })
-    .eq("user_id", user.id)
-    .select("*")
-    .maybeSingle();
+    .eq("user_id", user.id);
+  if (complete) {
+    // A save in another tab may have cleared an answer since the check above.
+    for (const field of APPLICATION_COMPLETION_QUESTION_FIELDS) {
+      update = update.not(field, "is", null);
+    }
+  }
+  const { data: application, error } = await update.select("*").maybeSingle();
 
   if (error) {
     console.error("Application completion update failed:", error);
@@ -133,8 +146,8 @@ async function updateApplicationCompletion(user, complete) {
   }
   if (!application) {
     return NextResponse.json(
-      { error: "Application not found." },
-      { status: 404 },
+      { error: "Your application changed. Refresh the page and try again." },
+      { status: 409 },
     );
   }
 
@@ -215,10 +228,10 @@ export async function PATCH(request) {
       continue;
     }
 
+    // Blank answers are fine in a saved draft. The required questions are
+    // enforced when the application is marked complete.
     const text = value.trim();
-    if (REQUIRED_QUESTION_FIELDS.has(field) && !text) {
-      errors[field] = "This field is required.";
-    } else if (text.length > MAX_QUESTION_LENGTH) {
+    if (text.length > MAX_QUESTION_LENGTH) {
       errors[field] = `Must be ${MAX_QUESTION_LENGTH} characters or fewer.`;
     } else {
       updates[field] = text || null;
@@ -251,14 +264,7 @@ export async function PATCH(request) {
     return NextResponse.json({ error: "Application not found." }, { status: 404 });
   }
   if (currentApplication.complete) {
-    return NextResponse.json(
-      {
-        code: "application_marked_complete",
-        error:
-          "Mark your application incomplete before making changes, then mark it complete again when it is ready for review.",
-      },
-      { status: 409 },
-    );
+    return applicationLockedResponse();
   }
 
   if (Object.keys(errors).length > 0) {
@@ -275,6 +281,7 @@ export async function PATCH(request) {
     .from("applications")
     .update(updates)
     .eq("user_id", user.id)
+    .eq("complete", false)
     .select("*")
     .maybeSingle();
 
@@ -285,9 +292,8 @@ export async function PATCH(request) {
       { status: 500 },
     );
   }
-  if (!application) {
-    return NextResponse.json({ error: "Application not found." }, { status: 404 });
-  }
+  // Marked complete in another tab since the check above.
+  if (!application) return applicationLockedResponse();
 
   revalidatePortalAccount(user.id);
   return NextResponse.json({ account: applicationToAccount(application, user.email) });

@@ -349,7 +349,8 @@ export default function FieldRenderer({ field, portal = false }) {
             name={field.name}
             defaultValue={field.defaultValue}
             aria-label={field.ariaLabel}
-            required={required}
+            // Not `required`: the browser would block saving a partial draft.
+            aria-required={required}
             rows={field.rows ?? 8}
             className={
               portal
