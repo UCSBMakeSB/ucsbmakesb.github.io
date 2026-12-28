@@ -39,6 +39,7 @@ export function ApplyLink({ children = "Apply", className }) {
       <dialog className="apply-dialog" ref={dialog} aria-labelledby={titleId}>
         <h2 id={titleId}>You’re already logged in!</h2>
         <p role="status">{message}</p>
+        <p><a href="/portal">Go to my application</a></p>
         <form method="dialog"><button autoFocus>Got it</button></form>
       </dialog>
     </>

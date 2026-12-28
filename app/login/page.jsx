@@ -45,7 +45,16 @@ export default function LoginPage() {
 
       if (error) {
         setStatus("error");
-        setMessage("Email or password is incorrect. Please try again.");
+        setMessage(
+          error.code === "email_not_confirmed" ? (
+            <>
+              Your email isn't confirmed yet. Open the link we emailed you, or{" "}
+              <a href="/auth/recover">get a new one</a>.
+            </>
+          ) : (
+            "Email or password is incorrect. Please try again."
+          ),
+        );
         return;
       }
 

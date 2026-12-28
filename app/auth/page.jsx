@@ -153,6 +153,16 @@ export default function AuthPage() {
         return;
       }
 
+      // For an email that already has a confirmed account, Supabase returns no
+      // error and sends no email, only a user with no identities.
+      if (data.user?.identities?.length === 0) {
+        setStatus("error");
+        setMessage(
+          "An account already exists for this email. Sign in and we'll add your saved application to it.",
+        );
+        return;
+      }
+
       if (!data.session) {
         setStatus("success");
         setMessage(

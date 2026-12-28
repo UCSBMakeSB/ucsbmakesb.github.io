@@ -16,6 +16,12 @@ export default function RecoverPage() {
     const fragment = new URLSearchParams(
       window.location.hash.replace(/^#/, ""),
     );
+    // A re-sent confirmation link returns its session in the fragment, which
+    // the callback route can't see. The email is confirmed, so just sign in.
+    if (fragment.has("access_token")) {
+      window.location.replace("/login?notice=confirm_link");
+      return;
+    }
     const fragmentExpired =
       fragment.get("error_code") === "otp_expired" ||
       fragment.get("error") === "access_denied";
@@ -23,7 +29,11 @@ export default function RecoverPage() {
     if (notice === "link_expired" || fragmentExpired) {
       setStatus("error");
       setMessage(
-        "This confirmation link is invalid or has expired. Please request a new confirmation email.",
+        <>
+          This link has expired or was already used. If you already confirmed
+          your email, <a href="/login">sign in</a>. Otherwise, enter your email
+          above to get a new link.
+        </>,
       );
     } else if (notice === "incomplete_link") {
       setStatus("error");
