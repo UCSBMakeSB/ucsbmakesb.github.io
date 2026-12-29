@@ -14,8 +14,7 @@ const NOTICES = {
   draft_expired:
     "Your saved application expired before it could be linked to your account.",
   draft_claimed: "That application is already linked to an account.",
-  no_application:
-    "We couldn't find a saved application for your email address.",
+  no_application: "We couldn't find a saved application for that account.",
 };
 
 export default async function Apply({ searchParams }) {
@@ -32,8 +31,9 @@ export default async function Apply({ searchParams }) {
   // A signed-in account without an application (its saved draft expired, or
   // never existed) fills the form in again. The email is locked to the account
   // because the draft is linked by confirmed email.
+  const noticeCode = (await searchParams)?.notice;
   let accountEmail = null;
-  let notice = null;
+  let notice = noticeCode === "no_application" ? NOTICES.no_application : null;
   if (authConfigured) {
     const supabase = await getSupabaseServer();
     const {
@@ -47,11 +47,11 @@ export default async function Apply({ searchParams }) {
         .eq("user_id", user.id)
         .maybeSingle();
       if (error) console.error("Apply page application lookup failed:", error);
-      if (application) redirect("/portal/profile");
+      if (application) redirect("/portal/application");
 
       accountEmail = user.email;
       notice =
-        NOTICES[(await searchParams)?.notice] ||
+        NOTICES[noticeCode] ||
         "There's no application on this account yet.";
     }
   }
@@ -95,9 +95,11 @@ export default async function Apply({ searchParams }) {
           </div>
 
           {notice && (
-            <p role="status">
-              {notice} You're signed in, so fill in the form below and we'll add
-              it to your account.
+            <p className="apply-notice" role="status">
+              {notice}{" "}
+              {accountEmail
+                ? "However, you're still signed in, so fill out the form below to link it to that account."
+                : "Fill out the form below to link a new application to that account."}
             </p>
           )}
           {!submissionsConfigured && (

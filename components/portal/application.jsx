@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import FieldRenderer from "../field-renderer";
-import { usePortalAccount } from "./account";
+import {
+  ApplicationMissingNotice,
+  APPLICATION_MISSING_MESSAGE,
+  isMissingPortalApplication,
+  usePortalAccount,
+} from "./account";
 import { APPLICATION_DEADLINE } from "../../lib/deadline";
 import {
   APPLICATION_COMPLETION_PROFILE_FIELDS,
@@ -17,7 +22,7 @@ import {
 } from "./application-data";
 
 export default function Application() {
-  const { account, setAccount } = usePortalAccount();
+  const { account, setAccount, setApplicationMissing } = usePortalAccount();
   const [feedback, setFeedback] = useState(null);
   const [saving, setSaving] = useState(false);
   const [completionSaving, setCompletionSaving] = useState(false);
@@ -74,6 +79,10 @@ export default function Application() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (isMissingPortalApplication(response, data)) {
+          setApplicationMissing(true);
+          throw new Error(APPLICATION_MISSING_MESSAGE);
+        }
         const fields = Object.entries(data.fields ?? {}).map(
           ([field, message]) => `${field.replaceAll("_", " ")}: ${message}`,
         );
@@ -81,6 +90,7 @@ export default function Application() {
           fields.join(" ") || data.error || "Couldn't save your application.",
         );
       }
+      setApplicationMissing(false);
       setAccount((current) => ({
         ...data.account,
         applicationReviewed: current.applicationReviewed,
@@ -107,10 +117,15 @@ export default function Application() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (isMissingPortalApplication(response, data)) {
+          setApplicationMissing(true);
+          throw new Error(APPLICATION_MISSING_MESSAGE);
+        }
         throw new Error(
           data.error || "Couldn't update your application status.",
         );
       }
+      setApplicationMissing(false);
       setAccount((current) => ({
         ...data.account,
         applicationReviewed: current.applicationReviewed,
@@ -208,7 +223,11 @@ export default function Application() {
               feedback === "Application changes saved." ? "status" : "alert"
             }
           >
-            {feedback}
+            {feedback === APPLICATION_MISSING_MESSAGE ? (
+              <ApplicationMissingNotice />
+            ) : (
+              feedback
+            )}
           </p>
         )}
         <div className="portal-application-actions">
@@ -260,7 +279,11 @@ export default function Application() {
           )}
           {completionFeedback && (
             <p className="portal-error" role="alert">
-              {completionFeedback}
+              {completionFeedback === APPLICATION_MISSING_MESSAGE ? (
+                <ApplicationMissingNotice />
+              ) : (
+                completionFeedback
+              )}
             </p>
           )}
           <button

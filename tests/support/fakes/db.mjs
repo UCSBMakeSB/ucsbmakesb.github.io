@@ -20,6 +20,7 @@ export const db = {
   users: new Map(), // id -> { id, email, password, email_confirmed_at }
   accessTokens: new Map(), // access token -> auth user ID
   currentUserId: null,
+  authUserError: null,
   codes: new Map(), // auth code -> { userId } | { error }
   recoveryTokens: new Map(), // token hash -> { userId, used?, error? }
   rateLimited: new Set(), // limiter names that currently deny
@@ -50,6 +51,7 @@ export function resetDb() {
   db.users.clear();
   db.accessTokens.clear();
   db.currentUserId = null;
+  db.authUserError = null;
   db.codes.clear();
   db.recoveryTokens.clear();
   db.rateLimited.clear();
@@ -455,7 +457,11 @@ function storageBucket(bucket) {
       if (!db.storage.has(source)) {
         return { data: null, error: { message: "Object not found" } };
       }
-      db.storage.set(`${bucket}/${to}`, db.storage.get(source));
+      const destination = `${bucket}/${to}`;
+      if (db.storage.has(destination)) {
+        return { data: null, error: { message: "The resource already exists" } };
+      }
+      db.storage.set(destination, db.storage.get(source));
       db.storage.delete(source);
       return { data: { message: "Successfully moved" }, error: null };
     },

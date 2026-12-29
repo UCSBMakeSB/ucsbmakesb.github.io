@@ -294,37 +294,138 @@
   padding-top: 44px;
 }
 .portal-countdown {
+  --portal-countdown-spacing: clamp(20px, 4vw, 44px);
   min-height: min(620px, calc(100vh - var(--portal-header-height) - 88px));
   margin: -44px clamp(-68px, -5vw, -24px) 0;
+  position: relative;
   display: grid;
-  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: stretch;
   overflow: hidden;
-  background:
-    linear-gradient(rgba(11, 25, 48, 0.28), rgba(11, 25, 48, 0.7)),
-    url("/assets/homepage.png") center / cover;
+}
+.portal-countdown::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(rgba(11, 25, 48, 0.28), rgba(11, 25, 48, 0.7));
+  content: "";
+  pointer-events: none;
+}
+.portal-countdown-image {
+  z-index: 0;
+  object-fit: cover;
+}
+.portal-countdown-layout {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--portal-countdown-spacing);
+  min-height: 0;
+  margin: var(--portal-countdown-spacing);
+}
+.portal-countdown-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 36px 24px;
+  background: rgba(11, 25, 48, 0.66);
+  text-align: left;
+}
+.portal-main .portal-countdown-welcome h1 {
+  color: var(--sun);
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1.2;
+}
+.portal-countdown-welcome h1 span {
+  color: var(--paper);
+  font-size: 0.72em;
+  font-weight: 400;
+}
+.portal-countdown-welcome p {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  color: var(--paper);
+  line-height: 1.5;
+}
+.portal-dashboard-message-text {
+  flex: 1;
+}
+.portal-dashboard-message-icon {
+  flex: 0 0 1em;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+.portal-dashboard-message-icon-completed {
+  color: #53d18c;
+}
+.portal-dashboard-message-icon-urgent {
+  color: #ff6b6b;
+}
+.portal-dashboard-message-icon-notice {
+  color: #aab2c0;
+}
+.portal-countdown-welcome a {
+  color: var(--sun);
+}
+.portal-countdown-row {
+  display: grid;
+  min-height: 0;
+  place-items: stretch;
 }
 .portal-countdown-overlay {
-  width: min(860px, 100%);
-  padding: clamp(32px, 6vw, 72px) 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(20px, 4vw, 44px) 24px;
   text-align: center;
   background: rgba(11, 25, 48, 0.66);
 }
-.portal-countdown-overlay h1 {
-  margin-bottom: 12px;
+.portal-countdown-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+  text-align: left;
+}
+.portal-main .portal-countdown-heading-row h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+}
+.portal-main .portal-countdown-overlay h1 {
+  margin: 0;
+  font-size: clamp(22px, 2.4vw, 32px);
+  line-height: 1.1;
 }
 .portal-countdown-date {
+  flex: 0 0 auto;
   margin: 0;
   color: #e0dce6;
   font-family: var(--mono);
   font-size: 12px;
   letter-spacing: 0.08em;
+  text-align: right;
   text-transform: uppercase;
 }
 .portal-countdown-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 12px;
-  margin-top: 40px;
+  margin-top: 24px;
 }
 .portal-countdown-unit {
   padding: 16px 8px;
@@ -351,9 +452,8 @@
 }
 .portal-timeline-section {
   max-width: 1060px;
-  margin: 44px auto 0;
+  margin: 0 auto 0;
   padding: 28px 0 52px;
-  border-top: 1px solid #74677e;
 }
 
 .portal-timeline-heading p {
@@ -557,25 +657,6 @@
   margin: 44px auto;
   padding: 24px 32px;
   text-align: center;
-  background: var(--panel);
-  border: 1px solid rgba(255, 250, 240, 0.28);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
-}
-
-.portal-main .portal-timeline-note {
-  width: min(760px, 100%);
-  box-sizing: border-box;
-  margin: 28px auto 4px;
-  padding: 0 16px;
-  text-align: center;
-  font-size: 1.05rem;
-}
-
-.portal-main .portal-closed-banner {
-  width: min(760px, 100%);
-  box-sizing: border-box;
-  margin: 24px 0;
-  padding: 14px 20px;
   background: var(--panel);
   border: 1px solid rgba(255, 250, 240, 0.28);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
@@ -1528,6 +1609,48 @@
   border-color: var(--coral);
   color: #ffbdac;
 }
+.portal-error a {
+  color: var(--sun);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.portal-missing-application-dialog {
+  width: min(520px, calc(100% - 32px));
+  max-height: min(80vh, 640px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: clamp(24px, 5vw, 36px);
+  border: 1px solid rgba(255, 250, 240, 0.34);
+  background: #0b1930;
+  color: var(--paper);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.portal-missing-application-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+.portal-missing-application-dialog h2 {
+  margin: 0 0 18px;
+  font-family: var(--serif);
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 400;
+  line-height: 1.2;
+}
+.portal-missing-application-dialog p {
+  margin: 0;
+  color: #e0dce6;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.portal-missing-application-dialog a {
+  color: var(--sun);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.portal-missing-application-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
 .portal-footer {
   border-top: 1px solid #344054;
   padding-top: 24px;
@@ -1555,6 +1678,14 @@
   }
   .portal-main {
     padding: 36px 24px 24px;
+  }
+  .portal-countdown-heading-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .portal-countdown-heading-row .portal-countdown-date {
+    text-align: right;
   }
   .portal-countdown-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1622,15 +1753,27 @@
     padding-top: 30px;
   }
   .portal-countdown {
+    --portal-countdown-spacing: 12px;
     min-height: auto;
     margin: -30px -20px 0;
   }
+  .portal-countdown-overlay {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .portal-countdown-welcome {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
   .portal-countdown-grid {
     gap: 8px;
-    margin-top: 28px;
+    margin-top: 12px;
   }
   .portal-countdown-unit {
-    padding: 12px 4px;
+    padding: 6px 4px;
+  }
+  .portal-countdown-unit span {
+    margin-top: 4px;
   }
   .portal-card {
     padding: 24px 0;

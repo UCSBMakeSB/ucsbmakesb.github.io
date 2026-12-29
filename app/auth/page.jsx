@@ -87,6 +87,40 @@ export default function AuthPage() {
     };
   }, []);
 
+  async function signInWithProvidedCredentials(normalizedEmail) {
+    try {
+      const { data, error } =
+        await getSupabaseBrowser().auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+      return !error && Boolean(data.session);
+    } catch (error) {
+      console.error("Existing account sign-in failed:", error);
+      return false;
+    }
+  }
+
+  async function claimDraftAndContinue({ existingAccount = false } = {}) {
+    const claimResponse = await fetch("/api/apply/claim-draft", {
+      method: "POST",
+    });
+    const claimData = await claimResponse.json().catch(() => ({}));
+
+    if (!claimResponse.ok) {
+      setStatus("error");
+      setMessage(claimData.error || "We couldn't finish creating your application.");
+      return;
+    }
+
+    if (existingAccount) {
+      window.location.replace("/portal?notice=from_auth&linked=1");
+      return;
+    }
+
+    window.location.replace("/portal/application");
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
@@ -125,6 +159,10 @@ export default function AuthPage() {
         return;
       }
       if (preflight.code === "no_application") {
+        if (await signInWithProvidedCredentials(normalizedEmail)) {
+          window.location.replace("/portal?notice=from_auth");
+          return;
+        }
         window.alert(
           "If this email has an application, we'll help you continue. Otherwise, please start an application first.",
         );
@@ -132,6 +170,10 @@ export default function AuthPage() {
         return;
       }
       if (preflight.code === "application_exists") {
+        if (await signInWithProvidedCredentials(normalizedEmail)) {
+          window.location.replace("/portal?notice=from_auth");
+          return;
+        }
         window.location.replace("/login");
         return;
       }
@@ -144,18 +186,27 @@ export default function AuthPage() {
       });
 
       if (error) {
+        if (error.message.toLowerCase().includes("already")) {
+          if (await signInWithProvidedCredentials(normalizedEmail)) {
+            await claimDraftAndContinue({ existingAccount: true });
+            return;
+          }
+          setStatus("error");
+          setMessage("An account already exists for this email. Sign in instead.");
+          return;
+        }
         setStatus("error");
-        setMessage(
-          error.message.toLowerCase().includes("already")
-            ? "An account already exists for this email. Sign in instead."
-            : error.message,
-        );
+        setMessage(error.message);
         return;
       }
 
       // For an email that already has a confirmed account, Supabase returns no
       // error and sends no email, only a user with no identities.
       if (data.user?.identities?.length === 0) {
+        if (await signInWithProvidedCredentials(normalizedEmail)) {
+          await claimDraftAndContinue({ existingAccount: true });
+          return;
+        }
         setStatus("error");
         setMessage(
           "An account already exists for this email. Sign in and we'll add your saved application to it.",
@@ -171,18 +222,7 @@ export default function AuthPage() {
         return;
       }
 
-      const claimResponse = await fetch("/api/apply/claim-draft", {
-        method: "POST",
-      });
-      const claimData = await claimResponse.json().catch(() => ({}));
-
-      if (!claimResponse.ok) {
-        setStatus("error");
-        setMessage(claimData.error || "We couldn't finish creating your application.");
-        return;
-      }
-
-      window.location.replace("/portal/application");
+      await claimDraftAndContinue();
     } catch (error) {
       console.error("Signup failed:", error);
       setStatus("error");
@@ -280,6 +320,10 @@ export default function AuthPage() {
 
         <p className="auth-footer">
           Already have an account? <Link href="/login">Sign in</Link>
+        </p>
+        <p className="auth-footer">
+          Need to recover your application or request a new confirmation link?{" "}
+          <Link href="/auth/recover">Recover your Application</Link>
         </p>
       </section>
     </main>

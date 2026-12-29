@@ -131,6 +131,32 @@
   color: #b8e3b8;
 }
 
+.auth-expired-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 28px;
+  color: var(--paper);
+  background: var(--ink);
+  border: 2px solid var(--coral);
+  border-radius: 12px;
+}
+
+.auth-expired-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.auth-expired-dialog h2 {
+  margin-top: 0;
+}
+
+.auth-expired-dialog p {
+  line-height: 1.6;
+}
+
+.auth-expired-dialog a {
+  color: var(--sun);
+  text-underline-offset: 3px;
+}
+
 .auth-recovery-result {
   margin-top: 24px;
 }
