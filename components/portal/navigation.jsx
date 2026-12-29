@@ -8,7 +8,7 @@ export function usePortalPath() {
   return pathname === "/portal/" ? "/portal" : pathname;
 }
 
-export function PortalNavLink({ href, children, ...props }) {
+export function PortalNavLink({ href, children, onClick, ...props }) {
   function prefetchDecision() {
     if (href === "/portal/decision") prefetchPortalDecision();
   }
@@ -24,6 +24,9 @@ export function PortalNavLink({ href, children, ...props }) {
     ) {
       return;
     }
+
+    onClick?.(event);
+    if (event.defaultPrevented) return;
 
     prefetchDecision();
     event.preventDefault();

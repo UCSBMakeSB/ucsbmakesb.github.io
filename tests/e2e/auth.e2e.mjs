@@ -398,9 +398,12 @@ describe("live: auth and application flows", { skip }, () => {
       const application = await findApplication(user.id);
       assert.ok(application, "application is linked to the account");
       assert.equal(application.email, email);
-      assert.equal(application.resume_path, `applications/${user.id}.pdf`);
+      assert.match(
+        application.resume_path,
+        new RegExp(`^applications/${user.id}-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.pdf$`),
+      );
       const { data: files } = await admin().storage.from("resumes").list("applications", { search: user.id });
-      assert.ok(files.some((file) => file.name === `${user.id}.pdf`), "resume was moved to the account's folder");
+      assert.ok(files.some((file) => file.name === application.resume_path.split("/").pop()), "resume was moved to the account's folder");
       const { data: drafts } = await admin().from("application_drafts").select("id").eq("id", draftId);
       assert.equal(drafts.length, 0, "the draft is consumed");
 

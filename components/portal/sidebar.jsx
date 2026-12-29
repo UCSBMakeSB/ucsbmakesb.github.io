@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getSupabaseBrowser } from "../../lib/supabase-browser";
-import { usePortalAccount } from "./account";
+import { ApplicationMissingNotice, usePortalAccount } from "./account";
 import { PortalNavLink, usePortalPath } from "./navigation";
 
 export function PortalSidebar({ pages }) {
   const pathname = usePortalPath();
-  const { account } = usePortalAccount();
+  const { account, applicationMissing } = usePortalAccount();
   const shouldShowDecision = account.applicationReviewed || account.complete;
   const [decisionNav, setDecisionNav] = useState(() => ({
     visible: shouldShowDecision,
@@ -15,6 +15,7 @@ export function PortalSidebar({ pages }) {
   }));
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState("");
+  const missingApplicationDialog = useRef(null);
 
   useEffect(() => {
     setDecisionNav((current) => {
@@ -92,6 +93,14 @@ export function PortalSidebar({ pages }) {
                 href={page.href}
                 aria-current={isSelected ? "page" : undefined}
                 className={`portal-nav-link${isSelected ? " portal-selected" : ""}${decisionClass}`}
+                onClick={(event) => {
+                  if (applicationMissing && !isSelected) {
+                    event.preventDefault();
+                    if (!missingApplicationDialog.current?.open) {
+                      missingApplicationDialog.current?.showModal();
+                    }
+                  }
+                }}
               >
                 {page.title} {isSelected && <span aria-hidden="true">→</span>}
               </PortalNavLink>
@@ -117,6 +126,24 @@ export function PortalSidebar({ pages }) {
           {isSigningOut ? "Signing out..." : "Sign out"}
         </button>
       </div>
+      <dialog
+        className="portal-missing-application-dialog"
+        ref={missingApplicationDialog}
+        aria-labelledby="missing-application-title"
+        aria-describedby="missing-application-description"
+      >
+        <h2 id="missing-application-title">No matching application found</h2>
+        <p id="missing-application-description">
+          <ApplicationMissingNotice />
+        </p>
+        <div className="portal-missing-application-actions">
+          <form method="dialog">
+            <button className="portal-button" autoFocus>
+              Close
+            </button>
+          </form>
+        </div>
+      </dialog>
     </aside>
   );
 }

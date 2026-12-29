@@ -165,7 +165,7 @@ async function claimDraft(request) {
   let resumePath = originalResumePath;
   if (originalResumePath) {
     const extension = originalResumePath.split(".").pop();
-    const newPath = `applications/${user.id}.${extension}`;
+    const newPath = `applications/${user.id}-${randomUUID()}.${extension}`;
     const { error: moveError } = await supabase.storage
       .from("resumes")
       .move(originalResumePath, newPath);

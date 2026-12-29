@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getSupabaseBrowser } from "../../../lib/supabase-browser";
 
 export default function RecoverPage() {
@@ -9,6 +9,9 @@ export default function RecoverPage() {
   const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState("");
   const [result, setResult] = useState(null);
+  const [newConfirmationSent, setNewConfirmationSent] = useState(false);
+  const [showExpiredDialog, setShowExpiredDialog] = useState(false);
+  const expiredDialog = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -16,14 +19,27 @@ export default function RecoverPage() {
     const fragment = new URLSearchParams(
       window.location.hash.replace(/^#/, ""),
     );
+    // A re-sent confirmation link returns its session in the fragment, which
+    // the callback route can't see. The email is confirmed, so just sign in.
+    if (fragment.has("access_token")) {
+      window.location.replace("/login?notice=confirm_link");
+      return;
+    }
     const fragmentExpired =
       fragment.get("error_code") === "otp_expired" ||
       fragment.get("error") === "access_denied";
+    const expiredConfirmation =
+      notice === "link_expired" || fragmentExpired;
 
-    if (notice === "link_expired" || fragmentExpired) {
+    if (expiredConfirmation) {
       setStatus("error");
+      setShowExpiredDialog(true);
       setMessage(
-        "This confirmation link is invalid or has expired. Please request a new confirmation email.",
+        <>
+          This link has expired or was already used. If you already confirmed
+          your email, <a href="/login">sign in</a>. Otherwise, enter your email
+          above to get a new link.
+        </>,
       );
     } else if (notice === "incomplete_link") {
       setStatus("error");
@@ -31,35 +47,101 @@ export default function RecoverPage() {
         "This confirmation request is incomplete. Please request a new confirmation email.",
       );
     }
-    getSupabaseBrowser().auth.getUser().then(({ data: { user } }) => {
-      if (!active) return;
-      if (user) {
-        window.location.replace("/portal");
-        return;
+
+    async function routeSignedInUser(user) {
+      try {
+        const response = await fetch("/api/auth/recover", { method: "GET" });
+        const data = await response.json().catch(() => ({}));
+        if (!active) return;
+
+        if (!response.ok) {
+          setStatus("error");
+          setMessage(
+            data.error || "We couldn't check your application right now. Please try again.",
+          );
+          return;
+        }
+
+        if (["logged_in", "no_application", "draft_ready"].includes(data.code)) {
+          if (typeof data.redirectTo !== "string") {
+            setStatus("error");
+            setMessage("We couldn't check your application right now. Please try again.");
+            return;
+          }
+          window.location.replace(data.redirectTo);
+          return;
+        }
+
+        setEmail(user.email || "");
+        if (data.code === "draft_active") {
+          setResult(data);
+          setStatus("success");
+          return;
+        }
+        if (data.code === "draft_expired") {
+          await sendRecoveryRequest(user.email || "");
+          return;
+        }
+
+        setStatus("error");
+        setMessage(
+          data.error || "We couldn't check your application right now. Please try again.",
+        );
+      } catch (error) {
+        if (!active) return;
+        console.error("Signed-in recovery check failed:", error);
+        setStatus("error");
+        setMessage("We couldn't check your application right now. Please try again.");
       }
-      if (
-        notice !== "incomplete_link" &&
-        notice !== "link_expired" &&
-        !fragmentExpired
-      ) {
-        setStatus("idle");
-      }
-    });
+    }
+
+    getSupabaseBrowser()
+      .auth.getUser()
+      .then(({ data: { user } }) => {
+        if (!active) return;
+        if (user && !expiredConfirmation) {
+          routeSignedInUser(user);
+          return;
+        }
+        if (notice !== "incomplete_link" && !expiredConfirmation) {
+          setStatus("idle");
+        }
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error("Recovery session lookup failed:", error);
+        setStatus("error");
+        setMessage("We couldn't check your login status. Please try again.");
+      });
+
     return () => {
       active = false;
     };
   }, []);
 
-  async function sendRecoveryRequest() {
+  useEffect(() => {
+    if (showExpiredDialog && !expiredDialog.current?.open) {
+      expiredDialog.current?.showModal();
+    }
+  }, [showExpiredDialog]);
+
+  async function sendRecoveryRequest(
+    recoveryEmail = email,
+    { resendConfirmation = false } = {},
+  ) {
     setStatus("submitting");
     setMessage("");
     setResult(null);
+    setNewConfirmationSent(false);
 
     try {
+      const body = { email: recoveryEmail };
+      if (resendConfirmation) body.resendConfirmation = true;
+
       const response = await fetch("/api/auth/recover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(body),
       });
       const data = await response.json().catch(() => ({}));
 
@@ -70,8 +152,15 @@ export default function RecoverPage() {
       }
 
       setResult(data);
+      setNewConfirmationSent(
+        data.code === "draft_active" && resendConfirmation,
+      );
       if (data.code === "logged_in") {
         window.location.replace("/portal");
+        return;
+      }
+      if (data.code === "draft_ready") {
+        window.location.replace(data.redirectTo);
         return;
       }
       if (data.code === "create_account") {
@@ -79,6 +168,10 @@ export default function RecoverPage() {
         return;
       }
       if (data.code === "account_found") {
+        window.location.replace(data.redirectTo);
+        return;
+      }
+      if (data.code === "no_application") {
         window.location.replace(data.redirectTo);
         return;
       }
@@ -99,7 +192,7 @@ export default function RecoverPage() {
       <main className="auth-page">
         <section className="auth-card" aria-busy="true">
           <p role="status" aria-live="polite">
-            Checking your sign-in status
+            Checking your login status
             <span className="auth-loading-ellipsis" aria-hidden="true">
               <span>.</span>
               <span>.</span>
@@ -171,15 +264,19 @@ export default function RecoverPage() {
         {result?.code === "draft_active" && (
           <div className="auth-recovery-result">
             <p className="auth-success" role="status">
-              A saved application draft was found. Check your email for the
-              confirmation link.
+              {newConfirmationSent
+                ? "A new confirmation email has been sent."
+                : "The confirmation email you already received is still valid."}{" "}
+              Check your inbox and spam/junk folders.
             </p>
             <p className="auth-footer">
               <button
                 type="button"
                 className="auth-text-button"
                 disabled={status === "submitting"}
-                onClick={sendRecoveryRequest}
+                onClick={() =>
+                  sendRecoveryRequest(email, { resendConfirmation: true })
+                }
               >
                 Send a new confirmation email
               </button>
@@ -190,13 +287,31 @@ export default function RecoverPage() {
         {result?.code === "draft_expired" && (
           <div className="auth-recovery-result">
             <p className="auth-success" role="status">
-              Your application draft has been restored for 30 minutes. A
-              confirmation email was sent. Open it in this browser on this
-              device within 30 minutes.
+              A new confirmation email was sent. Check your inbox and
+              spam/junk folders, then open it on this device within five days.
             </p>
           </div>
         )}
       </section>
+      {showExpiredDialog && (
+        <dialog
+          className="auth-expired-dialog"
+          ref={expiredDialog}
+          aria-labelledby="expired-link-title"
+          aria-describedby="expired-link-description"
+        >
+          <h2 id="expired-link-title">Confirmation link expired</h2>
+          <p id="expired-link-description">
+            This confirmation link has expired. Please request a new one at{" "}
+            <Link href="/auth/recover">/auth/recover</Link>.
+          </p>
+          <form method="dialog">
+            <button className="auth-submit" autoFocus>
+              Close
+            </button>
+          </form>
+        </dialog>
+      )}
     </main>
   );
 }
