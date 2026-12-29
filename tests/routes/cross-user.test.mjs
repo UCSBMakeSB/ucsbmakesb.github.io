@@ -259,14 +259,32 @@ describe("cross-user application access", () => {
     assert.equal((await missingAnswers.json()).code, "application_incomplete");
     assert.equal(appFor(alice).complete, false);
 
-    for (let question = 1; question <= 4; question += 1) {
-      appFor(alice)[`application_question_${question}`] = `Answer ${question}`;
-    }
+    // Only the first question is required, and drafts can leave it blank.
+    const save = (answers) => {
+      const form = new FormData();
+      for (const [question, answer] of Object.entries(answers)) {
+        form.set(`application_question_${question}`, answer);
+      }
+      return application.PATCH(
+        formRequest("/api/application", form, { method: "PATCH" }),
+      );
+    };
+    assert.equal((await save({ 1: "  ", 2: "A robot" })).status, 200);
+    assert.equal(appFor(alice).application_question_2, "A robot");
+    const blankFirstAnswer = await completionRequest(true);
+    assert.equal(blankFirstAnswer.status, 400);
+    assert.match((await blankFirstAnswer.json()).error, /Why do you want to come/);
+    assert.equal(
+      (await save({ 1: "Answer 1", 2: "", 3: "", 4: "" })).status,
+      200,
+    );
 
     appFor(alice).major = "";
     const incompleteProfile = await completionRequest(true);
     assert.equal(incompleteProfile.status, 400);
-    assert.equal((await incompleteProfile.json()).code, "profile_incomplete");
+    const profileError = await incompleteProfile.json();
+    assert.equal(profileError.code, "profile_incomplete");
+    assert.match(profileError.error, /college major/);
     assert.equal(appFor(alice).complete, false);
 
     appFor(alice).major = "computer-engineering";

@@ -16,7 +16,7 @@ export const applicationQuestions = [
     label:
       "Tell us about a project you're proud of. What specific decisions did you make and why?",
     rows: 8,
-    requirement: "required",
+    requirement: "optional",
   },
   {
     type: "essay",
@@ -24,7 +24,7 @@ export const applicationQuestions = [
     name: "applicationQuestion3",
     label: "What skills do you want to use, and what's your background?",
     rows: 8,
-    requirement: "required",
+    requirement: "optional",
   },
   {
     type: "essay",
@@ -32,7 +32,7 @@ export const applicationQuestions = [
     name: "applicationQuestion4",
     label: "What kinds of problems are you interested in solving?",
     rows: 4,
-    requirement: "required",
+    requirement: "optional",
   },
   {
     type: "essay",

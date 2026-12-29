@@ -1217,16 +1217,6 @@
   align-items: center;
   gap: 12px;
 }
-.portal-application-status {
-  font-size: 14px;
-}
-.portal-application-status span {
-  color: #a3e6ab;
-  font-weight: 700;
-}
-.portal-completion-button {
-  text-transform: uppercase;
-}
 .portal-completion-warning {
   width: min(760px, 100%);
   box-sizing: border-box;
@@ -1502,6 +1492,11 @@
 .portal-button:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+.portal-button-quiet {
+  border-color: transparent;
+  color: #fffaf0;
+  background: transparent;
 }
 .portal-current-email {
   font-size: 14px;

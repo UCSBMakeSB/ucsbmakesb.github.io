@@ -13,6 +13,8 @@ export default function AuthPage() {
   const [status, setStatus] = useState("loading");
   const [authState, setAuthState] = useState("checking");
   const [message, setMessage] = useState("");
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
 
   useEffect(() => {
     const error = new URLSearchParams(window.location.search).get("error");
@@ -180,6 +182,32 @@ export default function AuthPage() {
     }
   }
 
+  // Same recovery request as /auth/recover.
+  async function resendConfirmation() {
+    setResending(true);
+    setResendMessage("");
+    try {
+      const response = await fetch("/api/auth/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setResendMessage(data.error || "Couldn't resend the email. Please try again.");
+      } else if (data.code === "draft_active" || data.code === "draft_expired") {
+        setResendMessage("Sent. Check your inbox and spam folder, and use the newest link.");
+      } else if (data.redirectTo) {
+        // Already confirmed, already signed in, or no saved application.
+        window.location.replace(data.redirectTo);
+      }
+    } catch {
+      setResendMessage("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setResending(false);
+    }
+  }
+
   if (authState === "checking" || status === "loading") {
     return (
       <main className="auth-page">
@@ -264,6 +292,24 @@ export default function AuthPage() {
           {message && (
             <p className="auth-message" data-status={status} role="alert">
               {message}
+            </p>
+          )}
+          {status === "success" && (
+            <p className="auth-footer">
+              Didn&apos;t get it?{" "}
+              <button
+                type="button"
+                className="auth-text-button"
+                disabled={resending}
+                onClick={resendConfirmation}
+              >
+                {resending ? "Sending..." : "Resend confirmation email"}
+              </button>
+            </p>
+          )}
+          {resendMessage && (
+            <p className="auth-footer" role="status">
+              {resendMessage}
             </p>
           )}
         </form>

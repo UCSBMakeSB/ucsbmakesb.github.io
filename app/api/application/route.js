@@ -10,16 +10,16 @@ import {
 export const runtime = "nodejs";
 
 const QUESTION_FIELDS = [
-  ...APPLICATION_COMPLETION_QUESTION_FIELDS,
+  "application_question_1",
+  "application_question_2",
+  "application_question_3",
+  "application_question_4",
   "application_question_5",
   "application_question_6",
   "application_question_7",
   "application_question_8",
 ];
 
-const REQUIRED_QUESTION_FIELDS = new Set(
-  APPLICATION_COMPLETION_QUESTION_FIELDS,
-);
 const MAX_QUESTION_LENGTH = 10000;
 
 async function getAuthenticatedUser() {
@@ -95,7 +95,7 @@ async function updateApplicationCompletion(user, complete) {
         {
           code: "application_incomplete",
           error:
-            "Answer required application questions 1–4 before marking your application complete.",
+            "Answer the first question, \"Why do you want to come to MakeSB?\", to submit.",
         },
         { status: 400 },
       );
@@ -105,12 +105,12 @@ async function updateApplicationCompletion(user, complete) {
       (field) => !hasApplicationText(currentApplication[field.column]),
     );
     if (missingProfileFields.length > 0) {
+      const missingFields = missingProfileFields.map((field) => field.label);
       return NextResponse.json(
         {
           code: "profile_incomplete",
-          error:
-            "Complete the required fields in your profile before marking your application complete.",
-          missingFields: missingProfileFields.map((field) => field.label),
+          error: `Fill in these profile fields to submit: ${missingFields.join(", ")}.`,
+          missingFields,
         },
         { status: 400 },
       );
@@ -215,10 +215,10 @@ export async function PATCH(request) {
       continue;
     }
 
+    // Blank answers are fine in a draft. Required questions are checked when
+    // the application is submitted.
     const text = value.trim();
-    if (REQUIRED_QUESTION_FIELDS.has(field) && !text) {
-      errors[field] = "This field is required.";
-    } else if (text.length > MAX_QUESTION_LENGTH) {
+    if (text.length > MAX_QUESTION_LENGTH) {
       errors[field] = `Must be ${MAX_QUESTION_LENGTH} characters or fewer.`;
     } else {
       updates[field] = text || null;
@@ -255,7 +255,7 @@ export async function PATCH(request) {
       {
         code: "application_marked_complete",
         error:
-          "Mark your application incomplete before making changes, then mark it complete again when it is ready for review.",
+          "Your application is already submitted. Press Edit application to make changes, then submit it again.",
       },
       { status: 409 },
     );

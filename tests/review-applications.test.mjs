@@ -18,16 +18,17 @@ function application(id, firstName, lastName, answers = {}) {
   };
 }
 
-test("review applicants require non-whitespace answers to the first four questions", () => {
+test("review applicants require a non-whitespace answer to the first question", () => {
   const applications = [
     application("complete", "Alex", "Able", {
       resume_path: "private/alex-resume.pdf",
-    }),
-    application("missing", "Bea", "Baker", {
       application_question_3: null,
     }),
+    application("missing", "Bea", "Baker", {
+      application_question_1: null,
+    }),
     application("blank", "Cam", "Carter", {
-      application_question_2: " \t ",
+      application_question_1: " \t ",
     }),
   ];
 
@@ -46,7 +47,7 @@ test("review applicants require non-whitespace answers to the first four questio
       prior_hackathon_experience: null,
       application_question_1: "Answer 1",
       application_question_2: "Answer 2",
-      application_question_3: "Answer 3",
+      application_question_3: null,
       application_question_4: "Answer 4",
       application_question_5: null,
       application_question_6: null,
