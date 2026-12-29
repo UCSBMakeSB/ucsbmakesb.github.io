@@ -4,6 +4,7 @@ import { TeamGrid } from "../components/team-grid";
 import { SponsorsSection } from "../components/sponsors-section";
 import { HomeScrollReset } from "../components/home-scroll-reset";
 import { ApplyLink } from "../components/apply-link";
+import { ExpiredConfirmationRedirect } from "../components/expired-confirmation-redirect";
 import { APPLICATION_DEADLINE } from "../lib/deadline";
 
 import Image from "next/image";
@@ -15,6 +16,7 @@ export default function HomePage() {
   return (
     <>
       <HomeScrollReset />
+      <ExpiredConfirmationRedirect />
       <a className="skip-link" href="#main">
         Skip to content
       </a>

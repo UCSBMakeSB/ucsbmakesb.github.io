@@ -3,7 +3,12 @@
 
 import { useState } from "react";
 import FieldRenderer, { formFields } from "../field-renderer";
-import { usePortalAccount } from "./account";
+import {
+  ApplicationMissingNotice,
+  APPLICATION_MISSING_MESSAGE,
+  isMissingPortalApplication,
+  usePortalAccount,
+} from "./account";
 
 const profileGroups = [
   {
@@ -29,7 +34,7 @@ const profileGroups = [
 ];
 
 export default function Profile() {
-  const { account, setAccount } = usePortalAccount();
+  const { account, setAccount, setApplicationMissing } = usePortalAccount();
   const [feedback, setFeedback] = useState(null);
   const [saving, setSaving] = useState(false);
   const [resumeFeedback, setResumeFeedback] = useState(null);
@@ -73,11 +78,16 @@ export default function Profile() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (isMissingPortalApplication(response, data)) {
+          setApplicationMissing(true);
+          throw new Error(APPLICATION_MISSING_MESSAGE);
+        }
         const fields = Object.entries(data.fields ?? {}).map(
           ([field, message]) => `${field}: ${message}`,
         );
         throw new Error(fields.join(" ") || data.error || "Couldn't save your changes.");
       }
+      setApplicationMissing(false);
       setAccount((previous) => ({ ...previous, ...data.account }));
       setFeedback("Profile changes saved.");
     } catch (error) {
@@ -101,6 +111,10 @@ export default function Profile() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (isMissingPortalApplication(response, data)) {
+          setApplicationMissing(true);
+          throw new Error(APPLICATION_MISSING_MESSAGE);
+        }
         const fields = Object.entries(data.fields ?? {}).map(
           ([field, message]) => `${field}: ${message}`,
         );
@@ -109,6 +123,7 @@ export default function Profile() {
         );
       }
 
+      setApplicationMissing(false);
       setAccount((current) => ({ ...current, ...data.account }));
       setHasResumeFile(false);
       form.reset();
@@ -161,7 +176,11 @@ export default function Profile() {
             }
             role={feedback === "Profile changes saved." ? "status" : "alert"}
           >
-            {feedback}
+            {feedback === APPLICATION_MISSING_MESSAGE ? (
+              <ApplicationMissingNotice />
+            ) : (
+              feedback
+            )}
           </p>
         )}
         <button className="portal-button" type="submit" disabled={saving}>
@@ -200,7 +219,11 @@ export default function Profile() {
                 resumeFeedback === "Resume uploaded." ? "status" : "alert"
               }
             >
-              {resumeFeedback}
+              {resumeFeedback === APPLICATION_MISSING_MESSAGE ? (
+                <ApplicationMissingNotice />
+              ) : (
+                resumeFeedback
+              )}
             </p>
           )}
           <button

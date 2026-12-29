@@ -14,35 +14,8 @@ const NOTICES = {
   draft_expired:
     "Your saved application expired before it could be linked to your account.",
   draft_claimed: "That application is already linked to an account.",
-  no_application:
-    "We couldn't find a saved application for your email address.",
+  no_application: "We couldn't find a saved application for that account.",
 };
-
-function NoApplication({ notice }) {
-  return (
-    <>
-      <Header fixed />
-      <main id="main" className="auth-page">
-        <section className="auth-card" aria-labelledby="no-application-title">
-          <p className="auth-eyebrow">MakeSB 2027 / Application</p>
-          <h1 id="no-application-title">We couldn't find your application</h1>
-          <p className="auth-intro">
-            {NOTICES[notice] ||
-              "You're signed in, but there's no application on this account yet."}{" "}
-            Try again below, and if it still doesn't work, email{" "}
-            <a href="mailto:team@makesb.org">team@makesb.org</a> from the
-            address you applied with and we'll sort it out.
-          </p>
-          <p className="auth-footer">
-            <a href="/api/apply/claim-draft?next=/portal/profile">
-              Try linking my application again
-            </a>
-          </p>
-        </section>
-      </main>
-    </>
-  );
-}
 
 export default async function Apply({ searchParams }) {
   const authConfigured = Boolean(
@@ -55,6 +28,12 @@ export default async function Apply({ searchParams }) {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
   );
 
+  // A signed-in account without an application (its saved draft expired, or
+  // never existed) fills the form in again. The email is locked to the account
+  // because the draft is linked by confirmed email.
+  const noticeCode = (await searchParams)?.notice;
+  let accountEmail = null;
+  let notice = noticeCode === "no_application" ? NOTICES.no_application : null;
   if (authConfigured) {
     const supabase = await getSupabaseServer();
     const {
@@ -68,14 +47,22 @@ export default async function Apply({ searchParams }) {
         .eq("user_id", user.id)
         .maybeSingle();
       if (error) console.error("Apply page application lookup failed:", error);
-      if (application) redirect("/portal/profile");
+      if (application) redirect("/portal/application");
 
-      const { notice } = (await searchParams) ?? {};
-      return <NoApplication notice={notice} />;
+      accountEmail = user.email;
+      notice =
+        NOTICES[noticeCode] ||
+        "There's no application on this account yet.";
     }
   }
 
-  const applyFields = formFields.filter((field) => !field.postAdmission);
+  const applyFields = formFields
+    .filter((field) => !field.postAdmission)
+    .map((field) =>
+      accountEmail && field.id === "email"
+        ? { ...field, defaultValue: accountEmail, readOnly: true }
+        : field,
+    );
 
   return (
     <>
@@ -107,6 +94,14 @@ export default async function Apply({ searchParams }) {
             </div>
           </div>
 
+          {notice && (
+            <p className="apply-notice" role="status">
+              {notice}{" "}
+              {accountEmail
+                ? "However, you're still signed in, so fill out the form below to link it to that account."
+                : "Fill out the form below to link a new application to that account."}
+            </p>
+          )}
           {!submissionsConfigured && (
             <p role="status">
               Applications are temporarily unavailable. Please try again later.
@@ -114,7 +109,7 @@ export default async function Apply({ searchParams }) {
           )}
           <ApplicationForm
             className="application-form"
-            submitLabel="Create account"
+            submitLabel={accountEmail ? "Save application" : "Create account"}
             disabled={!submissionsConfigured}
           >
             <div className="application-form-fields">

@@ -18,7 +18,16 @@ export async function getSupabaseServer() {
     auth: {
       async getUser() {
         const user = db.users.get(db.currentUserId);
-        return { data: { user: publicUser(user) }, error: null };
+        return {
+          data: { user: db.authUserError ? null : publicUser(user) },
+          error: db.authUserError || (user
+            ? null
+            : {
+                name: "AuthSessionMissingError",
+                message: "Auth session missing!",
+                status: 400,
+              }),
+        };
       },
       async exchangeCodeForSession(code) {
         const entry = db.codes.get(code);

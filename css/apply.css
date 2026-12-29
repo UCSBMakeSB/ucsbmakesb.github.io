@@ -78,6 +78,18 @@
   margin-top: 32px;
 }
 
+.apply-notice {
+  margin: 20px 0;
+  padding: 14px 18px;
+  color: var(--paper);
+  background: rgba(0, 0, 0, 0.35);
+  border-left: 4px solid var(--coral);
+  border-radius: 0 6px 6px 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .application-form-fields {
   display: grid;
   gap: 24px;

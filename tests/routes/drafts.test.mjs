@@ -17,6 +17,14 @@ const draftRoute = await import("../../app/api/apply/draft/route.js");
 const claimRoute = await import("../../app/api/apply/claim-draft/route.js");
 
 const withCookie = (id) => ({ cookies: { [DRAFT_COOKIE]: id } });
+const assertUniqueResumePath = (path, userId) => {
+  const prefix = `applications/${userId}-`;
+  assert.ok(path.startsWith(prefix));
+  assert.match(
+    path.slice(prefix.length),
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/,
+  );
+};
 
 describe("GET /api/apply/draft (draft lookup)", () => {
   beforeEach(resetDb);
@@ -213,7 +221,7 @@ describe("claim-draft: expired, missing and already-claimed drafts", () => {
     assert.equal(response.status, 200);
     assert.equal(db.tables.applications.length, 1);
     assert.equal(db.tables.applications[0].user_id, user.id);
-    assert.equal(db.tables.applications[0].resume_path, `applications/${user.id}.pdf`);
+    assertUniqueResumePath(db.tables.applications[0].resume_path, user.id);
     assert.equal(db.tables.application_drafts.some((row) => row.id === draft.id), false);
   });
 
@@ -312,12 +320,29 @@ describe("claim-draft: ownership and success", () => {
     assert.equal(created.user_id, user.id);
     assert.equal(created.email, "gaucho@ucsb.edu");
     assert.equal(created.preferred_first_name, "Gaucho");
-    assert.equal(created.resume_path, `applications/${user.id}.pdf`);
-    assert.ok(db.storage.has(`resumes/applications/${user.id}.pdf`));
+    assertUniqueResumePath(created.resume_path, user.id);
+    assert.ok(db.storage.has(`resumes/${created.resume_path}`));
     assert.ok(!db.storage.has("resumes/drafts/mine.pdf"));
     assert.equal(db.tables.application_drafts.length, 0);
     assert.ok(isCookieCleared(response, DRAFT_COOKIE));
     assert.deepEqual(db.revalidated, [user.id]);
+  });
+
+  it("uses a fresh resume key when a previous application's object is still present", async () => {
+    const previousPath = `applications/${user.id}.pdf`;
+    db.storage.set(`resumes/${previousPath}`, { contentType: "application/pdf", size: 42 });
+    const draft = addDraft({ email: user.email, resumePath: "drafts/reapplication.pdf" });
+
+    const response = await claim(draft.id);
+
+    assert.equal(response.status, 200);
+    const [created] = db.tables.applications;
+    assertUniqueResumePath(created.resume_path, user.id);
+    assert.ok(db.storage.has(`resumes/${created.resume_path}`));
+    assert.deepEqual(db.storage.get(`resumes/${previousPath}`), {
+      contentType: "application/pdf",
+      size: 42,
+    });
   });
 
   it("fills the NOT NULL post-admission columns with empty strings when the draft lacks them", async () => {
@@ -364,7 +389,7 @@ describe("claim-draft: ownership and success", () => {
     const replay = await claim(draft.id);
     assert.equal(replay.status, 410);
     assert.equal(db.tables.applications.length, 1);
-    assert.ok(db.storage.has(`resumes/applications/${user.id}.pdf`), "the stored resume survives a replay");
+    assert.ok(db.storage.has(`resumes/${db.tables.applications[0].resume_path}`), "the stored resume survives a replay");
   });
 
   it("two simultaneous claims create exactly one application and never destroy the resume", async () => {
@@ -375,7 +400,7 @@ describe("claim-draft: ownership and success", () => {
     assert.equal(statuses[0], 200, "one request wins");
     assert.ok([409, 410].includes(statuses[1]), `the loser must get a clean conflict, got ${statuses[1]}`);
     assert.equal(db.tables.applications.length, 1);
-    assert.ok(db.storage.has(`resumes/applications/${user.id}.pdf`));
+    assert.ok(db.storage.has(`resumes/${db.tables.applications[0].resume_path}`));
   });
 
   it("if the account already has an application: 409, and the draft AND its resume survive for retry", async () => {

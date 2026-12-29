@@ -10,11 +10,23 @@ const NOTICES = {
     "That password reset link was opened in a different browser or has expired. Use \"Forgot your password?\" below to get a new one.",
 };
 
-function getSafeNextPath() {
+function getSafeNextPath(notice) {
   if (typeof window === "undefined") return "/portal";
 
   const next = new URLSearchParams(window.location.search).get("next");
-  return next?.startsWith("/") && !next.startsWith("//") ? next : "/portal";
+  const safeNext = next?.startsWith("/") && !next.startsWith("//")
+    ? next
+    : "/portal";
+  const destination = new URL(safeNext, window.location.origin);
+  if (destination.origin !== window.location.origin) {
+    return notice
+      ? `/portal?notice=${encodeURIComponent(notice)}`
+      : "/portal";
+  }
+  destination.searchParams.delete("linked");
+  if (notice) destination.searchParams.set("notice", notice);
+  else destination.searchParams.delete("notice");
+  return `${destination.pathname}${destination.search}${destination.hash}`;
 }
 
 export default function LoginPage() {
@@ -45,16 +57,35 @@ export default function LoginPage() {
 
       if (error) {
         setStatus("error");
-        setMessage("Email or password is incorrect. Please try again.");
+        setMessage(
+          error.code === "email_not_confirmed" ? (
+            <>
+              Your email isn't confirmed yet. Open the link we emailed you, or{" "}
+              <a href="/auth/recover">request a new one</a>.
+            </>
+          ) : (
+            "Email or password is incorrect. Please try again."
+          ),
+        );
         return;
       }
 
       // Link a saved application to this account by its confirmed email. This
       // is what completes sign-up for someone who confirmed in a different
       // browser. A 404/409 just means there is nothing to link.
-      await fetch("/api/apply/claim-draft", { method: "POST" }).catch(() => {});
+      let linkedApplication = false;
+      try {
+        const claimResponse = await fetch("/api/apply/claim-draft", {
+          method: "POST",
+        });
+        linkedApplication = claimResponse.ok;
+      } catch (claimError) {
+        console.error("Application draft claim after sign-in failed:", claimError);
+      }
 
-      window.location.replace(getSafeNextPath());
+      window.location.replace(
+        getSafeNextPath(linkedApplication ? "link" : null),
+      );
     } catch (error) {
       console.error("Login failed:", error);
       setStatus("error");

@@ -330,6 +330,7 @@ export default function FieldRenderer({ field, portal = false }) {
             type={field.inputType}
             autoComplete={field.autoComplete}
             defaultValue={field.defaultValue}
+            readOnly={field.readOnly}
             aria-label={field.ariaLabel}
             required={required}
             className={portal ? "portal-field-input" : "application-form-input"}
