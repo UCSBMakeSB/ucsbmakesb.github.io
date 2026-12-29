@@ -178,3 +178,41 @@ test('both new-password fields have independent accessible visibility toggles th
     assert.equal(descendants(field.type(field.props)).find((n) => n.type === 'input').props.type, 'password');
   }
 });
+
+test('the check-your-email screen can resend the confirmation, and shows why when it cannot', async () => {
+  const state = ['Test@Example.com', '', '', '', 'success', 'signed-out', 'Check your email', false, ''];
+  let nextState = 0;
+  let reply = { ok: true, json: async () => ({ code: 'draft_active' }) };
+  const sent = [];
+  const jsx = (type, props) => ({ type, props });
+  const modules = {
+    react: {
+      useEffect() {},
+      useState() {
+        const index = nextState++;
+        return [state[index], (value) => { state[index] = value; }];
+      },
+    },
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    '../../lib/password-policy.js': passwordPolicy,
+  };
+  const exports = {};
+  new Function('require', 'exports', 'fetch', signupCode)(
+    (name) => modules[name] ?? {},
+    exports,
+    async (path, init) => { sent.push([path, JSON.parse(init.body)]); return reply; },
+  );
+  const render = () => { nextState = 0; return descendants(exports.default()); };
+  const resend = () => render().find((node) => node.props?.className === 'auth-text-button');
+
+  await resend().props.onClick();
+  assert.deepEqual(sent, [['/api/auth/recover', { email: 'test@example.com' }]]);
+  assert.match(render().find((node) => node.props?.role === 'status').props.children, /^Sent\./);
+
+  reply = { ok: false, json: async () => ({ error: 'Too many requests. Try again in 1 minute.' }) };
+  await resend().props.onClick();
+  assert.match(render().find((node) => node.props?.role === 'status').props.children, /Try again in 1 minute/);
+
+  state[4] = 'idle';
+  assert.equal(resend(), undefined);
+});
