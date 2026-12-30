@@ -279,6 +279,11 @@ class Query {
     this.filters.push((row) => (row[column] ?? null) === value);
     return this;
   }
+  not(column, operator, value) {
+    if (operator !== "is") throw new Error(`Unsupported not() operator: ${operator}`);
+    this.filters.push((row) => (row[column] ?? null) !== value);
+    return this;
+  }
   gt(column, value) {
     this.filters.push((row) => row[column] != null && new Date(row[column]) > new Date(value));
     return this;

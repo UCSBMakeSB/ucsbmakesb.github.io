@@ -15,6 +15,7 @@ import {
 export const runtime = "nodejs";
 
 const DRAFT_COOKIE = "makesb_application_draft";
+const RECOVERY_EMAIL_COOKIE = "makesb_recovery_email";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RECOVERY_TTL_SECONDS = 5 * 24 * 60 * 60;
 
@@ -435,10 +436,21 @@ export async function POST(request) {
     const authUser = await findAuthUser(admin, email);
     if (!draft) {
       if (authUser) {
-        return NextResponse.json({
-          code: "no_application",
-          redirectTo: "/apply?notice=no_application",
+        const response = NextResponse.json(
+          {
+            code: "no_application",
+            redirectTo: "/apply?notice=no_application",
+          },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+        response.cookies.set(RECOVERY_EMAIL_COOKIE, email, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 10 * 60,
         });
+        return response;
       }
       return NextResponse.json({
         code: "not_found",

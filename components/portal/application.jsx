@@ -21,6 +21,10 @@ import {
   applicationSupplements,
 } from "./application-data";
 
+const requiredQuestionNames = APPLICATION_COMPLETION_QUESTION_FIELDS.map(
+  (field) => field.replace(/^application_question_/, "applicationQuestion"),
+);
+
 export default function Application() {
   const { account, setAccount, setApplicationMissing } = usePortalAccount();
   const [feedback, setFeedback] = useState(null);
@@ -28,9 +32,14 @@ export default function Application() {
   const [completionSaving, setCompletionSaving] = useState(false);
   const [completionFeedback, setCompletionFeedback] = useState("");
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const requiredAnswersComplete = APPLICATION_COMPLETION_QUESTION_FIELDS.map(
-    (field) => field.replace(/^application_question_/, "applicationQuestion"),
-  ).every((field) => hasApplicationText(account[field]));
+  // Counts what is typed, saved or not.
+  const [answeredCount, setAnsweredCount] = useState(
+    () =>
+      requiredQuestionNames.filter((name) => hasApplicationText(account[name]))
+        .length,
+  );
+  const requiredAnswersComplete =
+    answeredCount === requiredQuestionNames.length;
   const missingProfileFields = APPLICATION_COMPLETION_PROFILE_FIELDS.filter(
     (field) => !hasApplicationText(account[field.accountField]),
   );
@@ -45,10 +54,32 @@ export default function Application() {
         question.requirement !== "required" || account[question.name]?.trim(),
     );
 
-  async function submit(event) {
+  function handleChange(event) {
+    const formData = new FormData(event.currentTarget);
+    setAnsweredCount(
+      requiredQuestionNames.filter((name) =>
+        hasApplicationText(formData.get(name)),
+      ).length,
+    );
+    setHasUnsavedChanges(true);
+    setFeedback(null);
+  }
+
+  function submit(event) {
     event.preventDefault();
     if (account.complete) return;
-    const formData = new FormData(event.currentTarget);
+    save(event.currentTarget);
+  }
+
+  async function markComplete(form) {
+    if (hasUnsavedChanges) {
+      if (!form.reportValidity() || !(await save(form))) return;
+    }
+    await toggleCompletion(true);
+  }
+
+  async function save(form) {
+    const formData = new FormData(form);
     const submission = new FormData();
     for (const question of applicationQuestions) {
       submission.set(
@@ -96,9 +127,12 @@ export default function Application() {
         applicationReviewed: current.applicationReviewed,
       }));
       setFeedback("Application changes saved.");
+      return true;
     } catch (error) {
       setAccount(previousAccount);
+      setHasUnsavedChanges(true);
       setFeedback(error.message);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -163,17 +197,18 @@ export default function Application() {
         <Link href="/portal/profile">Profile</Link>.
         <br />
         <br />
-        Changes are not saved automatically. Save your changes before leaving
-        this page.
+        You don&apos;t have to finish in one sitting. Save what you have, even
+        with questions unanswered, and come back later. Changes are not saved
+        automatically.
       </p>
       <form
         className="portal-application-form"
-        onChange={() => setHasUnsavedChanges(true)}
+        onChange={handleChange}
         onSubmit={submit}
       >
         <fieldset
           className="portal-application-fields"
-          disabled={saving || account.complete}
+          disabled={saving || completionSaving || account.complete}
         >
           {applicationGroups.map((group) => (
             <section className="portal-form-section" key={group.title}>
@@ -234,7 +269,7 @@ export default function Application() {
           <button
             className="portal-button"
             type="submit"
-            disabled={saving || account.complete}
+            disabled={saving || completionSaving || account.complete}
           >
             {saving ? "Saving..." : "Save"}
           </button>
@@ -259,10 +294,15 @@ export default function Application() {
               ? "Your application is marked complete and ready for review. Mark it incomplete if you need to make changes."
               : "Marking your application as complete lets reviewers begin reviewing it. You can mark it incomplete later to make changes."}
           </p>
-          {!account.complete && !requiredAnswersComplete && (
-            <p className="portal-completion-warning" role="alert">
-              Answer and save application questions 1–4 before marking your
-              application complete.
+          {!account.complete && (
+            <p role="status">
+              <strong>
+                {answeredCount} of {requiredQuestionNames.length} required
+                questions answered.
+              </strong>{" "}
+              {requiredAnswersComplete
+                ? "Last step: mark your application as complete."
+                : "Answer the rest to finish, or save now and come back later."}
             </p>
           )}
           {!account.complete && missingProfileFields.length > 0 && (
@@ -270,11 +310,6 @@ export default function Application() {
               Complete these required profile fields before continuing:{" "}
               {missingProfileFields.map((field) => field.label).join(", ")}.{" "}
               <Link href="/portal/profile">Update your profile</Link>.
-            </p>
-          )}
-          {!account.complete && hasUnsavedChanges && (
-            <p className="portal-completion-warning" role="alert">
-              Save your application changes before marking it complete.
             </p>
           )}
           {completionFeedback && (
@@ -289,13 +324,16 @@ export default function Application() {
           <button
             className="portal-button portal-completion-button"
             type="button"
-            onClick={() => toggleCompletion(!account.complete)}
+            onClick={(event) =>
+              account.complete
+                ? toggleCompletion(false)
+                : markComplete(event.currentTarget.form)
+            }
             disabled={
               completionSaving ||
               saving ||
               (!account.complete &&
-                (hasUnsavedChanges ||
-                  !requiredAnswersComplete ||
+                (!requiredAnswersComplete ||
                   missingProfileFields.length > 0))
             }
           >
@@ -303,7 +341,9 @@ export default function Application() {
               ? "Updating..."
               : account.complete
                 ? "Mark as incomplete"
-                : "Mark as complete"}
+                : hasUnsavedChanges
+                  ? "Save and mark as complete"
+                  : "Mark as complete"}
           </button>
         </section>
       </form>

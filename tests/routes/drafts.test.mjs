@@ -15,6 +15,7 @@ import { addApplication, addDraft, addUser, db, failNext, resetDb, signInAs } fr
 
 const draftRoute = await import("../../app/api/apply/draft/route.js");
 const claimRoute = await import("../../app/api/apply/claim-draft/route.js");
+const RECOVERY_EMAIL_COOKIE = "makesb_recovery_email";
 
 const withCookie = (id) => ({ cookies: { [DRAFT_COOKIE]: id } });
 const assertUniqueResumePath = (path, userId) => {
@@ -96,10 +97,82 @@ describe("POST /api/apply/draft (create a draft)", () => {
     assert.equal(draft.payload.waiver_accepted, true);
     assert.equal(draft.resume_path, `drafts/${draft.id}.pdf`);
     assert.equal(db.storage.get(`resumes/${draft.resume_path}`).contentType, "application/pdf");
+    assert.deepEqual(await response.json(), { ok: true });
 
     const cookie = response.cookies.get(DRAFT_COOKIE);
     assert.equal(cookie.value, draft.id);
     assert.equal(cookie.httpOnly, true);
+  });
+
+  it("recovery cookie routes a matching application submission to login", async () => {
+    addUser({ email: "gaucho@ucsb.edu" });
+    const response = await draftRoute.POST(
+      formRequest(
+        "/api/apply/draft",
+        validApplicationForm({ email: "GAUCHO@UCSB.edu" }),
+        { cookies: { [RECOVERY_EMAIL_COOKIE]: "gaucho@ucsb.edu" } },
+      ),
+    );
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), {
+      ok: true,
+      redirectTo: "/login?notice=application_link",
+    });
+    const recoveryCookie = response.cookies.get(RECOVERY_EMAIL_COOKIE);
+    assert.equal(recoveryCookie.value, "gaucho@ucsb.edu");
+    assert.equal(recoveryCookie.httpOnly, true);
+    assert.equal(recoveryCookie.maxAge, 5 * 60);
+    assert.equal(response.cookies.get(DRAFT_COOKIE).value, db.tables.application_drafts[0].id);
+  });
+
+  it("a signed-in user with a matching recovery cookie follows the normal flow", async () => {
+    const user = addUser({ email: "gaucho@ucsb.edu" });
+    signInAs(user);
+    const response = await draftRoute.POST(
+      formRequest(
+        "/api/apply/draft",
+        validApplicationForm({ email: "GAUCHO@UCSB.edu" }),
+        { cookies: { [RECOVERY_EMAIL_COOKIE]: "gaucho@ucsb.edu" } },
+      ),
+    );
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { ok: true });
+    assert.ok(isCookieCleared(response, RECOVERY_EMAIL_COOKIE));
+  });
+
+  it("does not route to login when the matching-cookie session check fails", async () => {
+    db.authUserError = {
+      name: "AuthApiError",
+      status: 500,
+      message: "session lookup unavailable",
+    };
+    const response = await draftRoute.POST(
+      formRequest(
+        "/api/apply/draft",
+        validApplicationForm(),
+        { cookies: { [RECOVERY_EMAIL_COOKIE]: "gaucho@ucsb.edu" } },
+      ),
+    );
+
+    assert.equal(response.status, 500);
+    assert.match((await response.json()).error, /check your login status/i);
+    assert.equal(db.tables.application_drafts.length, 0);
+  });
+
+  it("does not use a recovery cookie when its email differs from the submitted application", async () => {
+    const response = await draftRoute.POST(
+      formRequest(
+        "/api/apply/draft",
+        validApplicationForm({ email: "different@ucsb.edu" }),
+        { cookies: { [RECOVERY_EMAIL_COOKIE]: "gaucho@ucsb.edu" } },
+      ),
+    );
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { ok: true });
+    assert.ok(isCookieCleared(response, RECOVERY_EMAIL_COOKIE));
   });
 
   it("the resume is required", async () => {

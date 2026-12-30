@@ -177,6 +177,11 @@ describe("application recovery", () => {
       code: "no_application",
       redirectTo: "/apply?notice=no_application",
     });
+    const cookie = response.cookies.get("makesb_recovery_email");
+    assert.equal(cookie.value, "gaucho@ucsb.edu");
+    assert.equal(cookie.httpOnly, true);
+    assert.equal(cookie.sameSite, "lax");
+    assert.equal(cookie.path, "/");
   });
 
   it("returns account_found for an email with a normal application", async () => {

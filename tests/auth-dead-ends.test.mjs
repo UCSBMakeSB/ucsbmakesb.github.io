@@ -16,7 +16,9 @@ beforeEach(resetDb);
 async function run(path, {
   state,
   auth,
+  props = {},
   hash = '',
+  search = '',
   submit = true,
   clickButtonText = null,
   fetchResponse = { code: 'draft_ready' },
@@ -39,13 +41,13 @@ async function run(path, {
       useRef: (current) => ({ current }),
       useState: () => { const i = next++; return [state[i], (value) => { state[i] = value; }]; },
     },
-    'next/link': () => null,
+    'next/link': ({ href, children }) => jsx('a', { href, children }),
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     '../../lib/supabase-browser': supabase,
     '../../../lib/supabase-browser': supabase,
     '../../lib/password-policy.js': passwordPolicy,
   };
-  const window = { location: { search: '', hash, origin: 'https://example.com', replace: (url) => { redirected = url; } } };
+  const window = { location: { search, hash, origin: 'https://example.com', replace: (url) => { redirected = url; } } };
   let fetchResponseIndex = 0;
   const fetch = async (...args) => {
     fetchCalls.push(args);
@@ -56,7 +58,7 @@ async function run(path, {
   };
   const exports = {};
   new Function('require', 'exports', 'window', 'fetch', code)((name) => modules[name], exports, window, fetch);
-  let tree = exports.default();
+  let tree = exports.default(props);
   const find = (node, predicate) => {
     if (!node || typeof node !== 'object') return null;
     if (predicate(node)) return node;
@@ -77,7 +79,7 @@ async function run(path, {
 
   if (clickButtonText) {
     next = 0;
-    tree = exports.default();
+    tree = exports.default(props);
     const button = find(
       tree,
       (node) =>
@@ -89,11 +91,11 @@ async function run(path, {
   }
 
   next = 0;
-  tree = exports.default();
+  tree = exports.default(props);
   return { text: JSON.stringify(state), view: JSON.stringify(tree), redirected, fetchCalls };
 }
 
-const signIn = (code) => run('../app/login/page.jsx', {
+const signIn = (code) => run('../app/login/login-client.jsx', {
   state: ['a@example.com', 'x', false, 'idle', ''],
   auth: { signInWithPassword: async () => ({ error: { code } }) },
 });
@@ -167,7 +169,7 @@ test('signup preflight automatically signs in valid credentials for existing por
 });
 
 test('normal sign-in notifies when it linked an application', async () => {
-  const { redirected } = await run('../app/login/page.jsx', {
+  const { redirected } = await run('../app/login/login-client.jsx', {
     state: ['gaucho@ucsb.edu', 'password', false, 'idle', ''],
     auth: {
       signInWithPassword: async () => ({
@@ -180,7 +182,7 @@ test('normal sign-in notifies when it linked an application', async () => {
 });
 
 test('normal sign-in needs no welcome notice when it did not link an application', async () => {
-  const { redirected } = await run('../app/login/page.jsx', {
+  const { redirected } = await run('../app/login/login-client.jsx', {
     state: ['gaucho@ucsb.edu', 'password', false, 'idle', ''],
     auth: {
       signInWithPassword: async () => ({
@@ -191,6 +193,50 @@ test('normal sign-in needs no welcome notice when it did not link an application
     fetchStatus: 404,
   });
   assert.equal(redirected, '/portal');
+});
+
+test('login offers recovery below the forgot-password control', async () => {
+  const { view } = await run('../app/login/login-client.jsx', {
+    state: ['', '', false, 'idle', ''],
+    auth: {
+      getUser: async () => ({ data: { user: null } }),
+    },
+    submit: false,
+  });
+
+  assert.match(view, /Need to recover your application or request a new confirmation link/);
+  assert.match(view, /Recover your Application/);
+  assert.match(view, /href":"\/auth\/recover"/);
+  assert.ok(
+    view.indexOf('Forgot your password?') <
+      view.indexOf('Need to recover your application'),
+  );
+});
+
+test('login explains that signing in links the recovered application', async () => {
+  const { view } = await run('../app/login/login-client.jsx', {
+    state: ['gaucho@ucsb.edu', '', false, 'idle', ''],
+    props: { initialEmail: 'gaucho@ucsb.edu' },
+    auth: {},
+    search: '?notice=application_link',
+    submit: false,
+  });
+
+  assert.match(view, /To link your application, sign in to your account\./);
+  assert.match(view, /value":"gaucho@ucsb\.edu"/);
+  assert.match(view, /readOnly":true/);
+});
+
+test('login leaves the email editable when no recovery email cookie is available', async () => {
+  const { view } = await run('../app/login/login-client.jsx', {
+    state: ['', '', false, 'idle', ''],
+    auth: {},
+    search: '?notice=application_link',
+    submit: false,
+    fetchResponse: { email: null },
+  });
+
+  assert.doesNotMatch(view, /readOnly":true/);
 });
 
 test('a re-sent confirmation link that worked goes to sign in, not to an error', async () => {
