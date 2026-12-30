@@ -45,7 +45,11 @@ export function ApplicationForm({ children, className, submitLabel = "Continue",
       const data = await response.json().catch(() => ({}));
 
       if (response.ok) {
-        window.location.assign("/auth");
+        window.location.assign(
+          data.redirectTo === "/login?notice=application_link"
+            ? data.redirectTo
+            : "/auth",
+        );
         return;
       }
 

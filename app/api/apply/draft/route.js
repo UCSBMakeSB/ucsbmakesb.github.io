@@ -8,15 +8,20 @@ import {
   rateLimitResponse,
 } from "../../../../lib/rate-limit";
 import { escapeLikePattern } from "../../../../lib/db-helpers";
-import { getSupabaseAdmin } from "../../../../lib/supabase-server";
+import {
+  getSupabaseAdmin,
+  getSupabaseServer,
+} from "../../../../lib/supabase-server";
 
 export const runtime = "nodejs";
 
 const DRAFT_COOKIE = "makesb_application_draft";
+const RECOVERY_EMAIL_COOKIE = "makesb_recovery_email";
 // A saved application waits this long for its account to be confirmed. The
 // confirmation email is often opened later, or on another device.
 const DRAFT_TTL_SECONDS = 7 * 24 * 60 * 60;
 const DRAFT_MAX_AGE = DRAFT_TTL_SECONDS;
+const LOGIN_EMAIL_MAX_AGE = 5 * 60;
 const RESUME_CONTENT_TYPES = {
   pdf: "application/pdf",
   doc: "application/msword",
@@ -31,6 +36,45 @@ function draftCookieOptions() {
     path: "/",
     maxAge: DRAFT_MAX_AGE,
   };
+}
+
+function isUnauthenticatedSession(error) {
+  return (
+    error?.name === "AuthSessionMissingError" ||
+    (error?.name === "AuthApiError" &&
+      (error.status === 401 || error.status === 403))
+  );
+}
+
+function createDraftSuccessResponse(
+  request,
+  status,
+  draftId,
+  isRecoverySubmission,
+  email,
+) {
+  const response = NextResponse.json(
+    {
+      ok: true,
+      ...(isRecoverySubmission
+        ? { redirectTo: "/login?notice=application_link" }
+        : {}),
+    },
+    { status },
+  );
+  response.cookies.set(DRAFT_COOKIE, draftId, draftCookieOptions());
+  if (isRecoverySubmission) {
+    response.cookies.set(RECOVERY_EMAIL_COOKIE, email, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: LOGIN_EMAIL_MAX_AGE,
+    });
+  } else if (request.cookies.has(RECOVERY_EMAIL_COOKIE)) {
+    response.cookies.delete(RECOVERY_EMAIL_COOKIE);
+  }
+  return response;
 }
 
 export async function GET(request) {
@@ -108,6 +152,34 @@ export async function POST(request) {
     });
   }
 
+  const recoveryEmail = request.cookies
+    .get(RECOVERY_EMAIL_COOKIE)
+    ?.value.trim().toLowerCase();
+  let isRecoverySubmission = recoveryEmail === row.email;
+  if (isRecoverySubmission) {
+    try {
+      const supabaseServer = await getSupabaseServer();
+      const {
+        data: { user },
+        error,
+      } = await supabaseServer.auth.getUser();
+      if (error && !isUnauthenticatedSession(error)) {
+        console.error("Application draft session lookup failed:", error);
+        return NextResponse.json(
+          { error: "Couldn't check your login status." },
+          { status: 500 },
+        );
+      }
+      isRecoverySubmission = !user;
+    } catch (error) {
+      console.error("Application draft session lookup failed:", error);
+      return NextResponse.json(
+        { error: "Couldn't check your login status." },
+        { status: 500 },
+      );
+    }
+  }
+
   const supabase = getSupabaseAdmin();
   // ilike is a pattern match; escape % and _ so the address is matched literally.
   const emailPattern = escapeLikePattern(row.email);
@@ -164,13 +236,13 @@ export async function POST(request) {
   }
 
   if (existingDraft && new Date(existingDraft.expires_at) > new Date()) {
-    const response = NextResponse.json({ ok: true }, { status: 200 });
-    response.cookies.set(
-      DRAFT_COOKIE,
+    return createDraftSuccessResponse(
+      request,
+      200,
       existingDraft.id,
-      draftCookieOptions(),
+      isRecoverySubmission,
+      row.email,
     );
-    return response;
   }
 
   if (existingDraft) {
@@ -234,7 +306,11 @@ export async function POST(request) {
     }
   }
 
-  const response = NextResponse.json({ ok: true }, { status: 201 });
-  response.cookies.set(DRAFT_COOKIE, id, draftCookieOptions());
-  return response;
+  return createDraftSuccessResponse(
+    request,
+    201,
+    id,
+    isRecoverySubmission,
+    row.email,
+  );
 }

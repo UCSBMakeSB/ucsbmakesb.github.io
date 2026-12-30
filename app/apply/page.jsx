@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApplicationForm } from "../../components/application-form";
 import { Header, Footer } from "../../components/page-layout";
@@ -9,6 +10,7 @@ import { APPLICATION_DEADLINE } from "../../lib/deadline";
 
 const sponsorUrl =
   "mailto:patrick_liu@ucsb.edu?subject=MakeSB%202027%20Sponsorship";
+const RECOVERY_EMAIL_COOKIE = "makesb_recovery_email";
 
 const NOTICES = {
   draft_expired:
@@ -28,11 +30,18 @@ export default async function Apply({ searchParams }) {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
   );
 
-  // A signed-in account without an application (its saved draft expired, or
-  // never existed) fills the form in again. The email is locked to the account
-  // because the draft is linked by confirmed email.
-  const noticeCode = (await searchParams)?.notice;
-  let accountEmail = null;
+  // Signed-in users use the email from their auth session. Recovery can pass
+  // an unauthed user's email through a short-lived, HTTP-only cookie instead.
+  const params = await searchParams;
+  const noticeCode = params?.notice;
+  const requestedEmail = noticeCode === "no_application"
+    ? (await cookies()).get(RECOVERY_EMAIL_COOKIE)?.value?.trim().toLowerCase() ?? ""
+    : "";
+  let accountEmail =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail) &&
+    requestedEmail.length <= 254
+      ? requestedEmail
+      : null;
   let notice = noticeCode === "no_application" ? NOTICES.no_application : null;
   if (authConfigured) {
     const supabase = await getSupabaseServer();
