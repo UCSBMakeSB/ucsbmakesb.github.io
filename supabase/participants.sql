@@ -2,12 +2,18 @@
 -- Creates confirmed participants and the waitlist.
 -- Safe to re-run.
 
+create table if not exists public.teams (
+  id uuid primary key,
+  name text
+);
+
 create table if not exists public.participants (
   id uuid primary key
     references public.applications(id) on delete restrict,
   user_id uuid not null unique
     references auth.users(id) on delete restrict,
   accepted_at timestamptz not null default now(),
+  team_id uuid references public.teams(id),
 
   preferred_first_name text not null,
   last_name text not null,
@@ -162,8 +168,11 @@ where w.application_id = d.application_id
 
 alter table public.participants enable row level security;
 alter table public.waitlist enable row level security;
+alter table public.teams enable row level security;
 
 revoke all on public.participants from anon, authenticated;
 revoke all on public.waitlist from anon, authenticated;
+revoke all on public.teams from anon, authenticated;
 grant select, insert, update, delete on public.participants to service_role;
 grant select, insert, update, delete on public.waitlist to service_role;
+grant select, insert, update, delete on public.teams to service_role;
