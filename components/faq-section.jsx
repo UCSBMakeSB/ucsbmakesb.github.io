@@ -27,8 +27,8 @@ const questions = [
       If travel costs or other financial barriers would keep you from attending
       MakeSB, you can request financial assistance through a separate process
       after you’re accepted. Dorm hosting may also be available for participants
-      from other schools. For help with financial assistance or dorm hosting, email{" "}
-      <a href="mailto:patrick_liu@ucsb.edu">patrick_liu@ucsb.edu</a>.
+      from other schools. For help with financial assistance or dorm hosting,
+      email <a href="mailto:team@makesb.org">team@makesb.org</a>.
     </>,
   ],
   [
@@ -66,7 +66,10 @@ const questions = [
 ];
 
 const midpoint = Math.ceil(questions.length / 2);
-const questionColumns = [questions.slice(0, midpoint), questions.slice(midpoint)];
+const questionColumns = [
+  questions.slice(0, midpoint),
+  questions.slice(midpoint),
+];
 
 export function FaqItem({ question, answer, inline = false }) {
   const [open, setOpen] = useState(false);
