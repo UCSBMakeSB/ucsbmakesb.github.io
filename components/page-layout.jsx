@@ -127,7 +127,7 @@ export function Header({ fixed = false }) {
 }
 
 export function Footer({
-  sponsorUrl = "mailto:patrick_liu@ucsb.edu?subject=MakeSB%202027%20Sponsorship",
+  sponsorUrl = "mailto:team@makesb.org?subject=MakeSB%202027%20Sponsorship",
 }) {
   return (
     <footer className="site-footer">

@@ -10,7 +10,7 @@ import { APPLICATION_DEADLINE } from "../lib/deadline";
 import Image from "next/image";
 
 const sponsorUrl =
-  "mailto:patrick_liu@ucsb.edu?subject=MakeSB%202027%20Sponsorship";
+  "mailto:team@makesb.org?subject=MakeSB%202027%20Sponsorship";
 
 export default function HomePage() {
   return (
@@ -231,7 +231,7 @@ export default function HomePage() {
             </ul>
             <p>
               If cost is preventing you from attending, please contact{" "}
-              <a href="mailto:patrick_liu@ucsb.edu">patrick_liu@ucsb.edu</a>. We
+              <a href="mailto:team@makesb.org">team@makesb.org</a>. We
               will do our best to support you.
             </p>
           </div>

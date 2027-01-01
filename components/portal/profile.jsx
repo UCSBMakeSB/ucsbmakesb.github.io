@@ -190,7 +190,7 @@ export default function Profile() {
       <section className="portal-form-section">
         <div className="portal-card-heading">
           <h2>Resume</h2>
-          <p>Upload or replace your resume. PDF, DOC, or DOCX, up to 4 MB.</p>
+          <p>Upload or replace your resume. PDF, DOC, or DOCX.</p>
         </div>
         <form
           className="portal-profile-form portal-resume-form"
