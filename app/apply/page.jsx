@@ -9,7 +9,7 @@ import { getSupabaseAdmin, getSupabaseServer } from "../../lib/supabase-server";
 import { APPLICATION_DEADLINE } from "../../lib/deadline";
 
 const sponsorUrl =
-  "mailto:patrick_liu@ucsb.edu?subject=MakeSB%202027%20Sponsorship";
+  "mailto:team@makesb.org?subject=MakeSB%202027%20Sponsorship";
 const RECOVERY_EMAIL_COOKIE = "makesb_recovery_email";
 
 const NOTICES = {

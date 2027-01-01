@@ -284,7 +284,8 @@ export const formFields = [
     label: "Upload your resume! It will be shared with our sponsors!",
     ariaLabelledby: "resume-label",
     accept: ".pdf,.doc,.docx",
-    helpText: "PDF, DOC, or DOCX, up to 4 MB.",
+    helpText:
+      "PDF, DOC, or DOCX. To avoid upload issues, keep resumes at or below 3.25 MB.",
     requirement: "required",
   },
 ].map((field) => ({
