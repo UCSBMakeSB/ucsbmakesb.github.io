@@ -13,6 +13,7 @@ export const db = {
     decisions: [],
     deadlines: [],
     participants: [],
+    teams: [],
     waitlist: [],
     reviewers: [],
   },
@@ -45,6 +46,7 @@ export function resetDb() {
     admission_acceptance_deadline: null,
   });
   db.tables.participants.length = 0;
+  db.tables.teams.length = 0;
   db.tables.waitlist.length = 0;
   db.tables.reviewers.length = 0;
   db.storage.clear();

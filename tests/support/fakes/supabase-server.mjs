@@ -29,6 +29,23 @@ export async function getSupabaseServer() {
               }),
         };
       },
+      async refreshSession() {
+        const user = db.users.get(db.currentUserId);
+        if (!user) {
+          return {
+            data: { session: null, user: null },
+            error: { name: "AuthSessionMissingError" },
+          };
+        }
+        db.calls.push({ type: "auth.refreshSession", id: user.id });
+        return {
+          data: {
+            session: { user: publicUser(user) },
+            user: publicUser(user),
+          },
+          error: null,
+        };
+      },
       async exchangeCodeForSession(code) {
         const entry = db.codes.get(code);
         if (!entry) return { data: null, error: { message: "invalid or expired code" } };

@@ -4,6 +4,7 @@ import { getSupabaseAdmin, getSupabaseServer } from "../../../lib/supabase-serve
 import { revalidatePortalAccount } from "../../../lib/portal-data";
 import {
   getResumeExtension,
+  RESUME_CONTENT_TYPES,
   SCHOOL_BUCKET_MESSAGE,
   validateResume,
 } from "../../../lib/application-validation";
@@ -13,11 +14,6 @@ export const runtime = "nodejs";
 
 // NOT NULL columns that may be blank now: store "" rather than null.
 const BLANK_OK_COLUMNS = new Set(["mobile_number", "emergency_contact_name", "emergency_contact_mobile_number", "age"]);
-const RESUME_CONTENT_TYPES = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
 
 const PROFILE_FIELDS = {
   preferredFirstName: ["preferred_first_name", 100, true],

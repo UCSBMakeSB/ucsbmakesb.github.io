@@ -67,6 +67,7 @@ export function SchoolCombobox({
   requirementText,
   defaultValue = "",
   portal = false,
+  onValueChange,
 }) {
   const uid = useId();
   const inputId = id;
@@ -300,6 +301,10 @@ export function SchoolCombobox({
       ? defaultValue
       : (otherMatch?.value ?? otherText.trim());
   }
+
+  useEffect(() => {
+    onValueChange?.(submitted);
+  }, [onValueChange, submitted]);
 
   let status = "";
   if (listVisible) {
