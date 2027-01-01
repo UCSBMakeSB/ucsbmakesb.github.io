@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useOasisParticipant } from "./participant";
 
-export function OasisSidebar({ pages, participant, teamHref }) {
+export function OasisSidebar({ pages, teamHref }) {
   const pathname = usePathname();
+  const { participant } = useOasisParticipant();
   const currentPath = normalizePath(pathname ?? "");
   const initials = `${participant.firstName.trim().slice(0, 1)}${participant.lastName
     .trim()
@@ -18,13 +19,13 @@ export function OasisSidebar({ pages, participant, teamHref }) {
             const isCurrent = currentPath === normalizePath(page.href);
             return (
               <li key={page.href}>
-                <Link
+                <OasisNavLink
                   className="oasis-nav-link"
                   href={page.href}
                   aria-current={isCurrent ? "page" : undefined}
                 >
                   {page.title}
-                </Link>
+                </OasisNavLink>
               </li>
             );
           })}
@@ -45,12 +46,39 @@ export function OasisSidebar({ pages, participant, teamHref }) {
         {participant.teamName ? (
           <p className="oasis-team-name">{participant.teamName}</p>
         ) : (
-          <Link className="oasis-join-team" href={teamHref}>
+          <OasisNavLink className="oasis-join-team" href={teamHref}>
             JOIN A TEAM
-          </Link>
+          </OasisNavLink>
         )}
       </div>
     </aside>
+  );
+}
+
+function OasisNavLink({ href, children, onClick, ...props }) {
+  function handleClick(event) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    onClick?.(event);
+    if (event.defaultPrevented) return;
+
+    event.preventDefault();
+    window.history.pushState({}, "", href);
+  }
+
+  return (
+    <a href={href} onClick={handleClick} {...props}>
+      {children}
+    </a>
   );
 }
 

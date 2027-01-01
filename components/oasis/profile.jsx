@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ages, countries, majors, years } from "../field-renderer";
+import FieldRenderer, {
+  ages,
+  countries,
+  formFields,
+  majors,
+  years,
+} from "../field-renderer";
 import { SchoolCombobox } from "../school-combobox";
 import { getOasisProfileMissingFields } from "../../lib/oasis-profile";
+import { useOasisParticipant } from "./participant";
 
 const textFields = {
   preferredFirstName: {
@@ -58,7 +65,7 @@ const selectFields = {
 const profileGroups = [
   {
     title: "Personal details",
-    fields: ["preferredFirstName", "lastName", "mobileNumber"],
+    fields: ["preferredFirstName", "lastName", "email", "mobileNumber"],
   },
   {
     title: "Emergency contact",
@@ -74,49 +81,17 @@ const profileGroups = [
   },
 ];
 
+const resumeField = formFields.find((field) => field.name === "resume");
+
 export default function OasisProfile() {
   const router = useRouter();
-  const [profile, setProfile] = useState(null);
-  const [loadError, setLoadError] = useState("");
+  const { participant, profile, setProfile, portalSettingsHref } =
+    useOasisParticipant();
   const [feedback, setFeedback] = useState(null);
   const [saving, setSaving] = useState(false);
   const [resumeFeedback, setResumeFeedback] = useState(null);
   const [resumeSaving, setResumeSaving] = useState(false);
   const [hasResumeFile, setHasResumeFile] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadProfile() {
-      try {
-        const response = await fetch("/api/oasis/profile", {
-          cache: "no-store",
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(data.error || "Couldn't load your OASIS profile.");
-        }
-        if (!data.profile || typeof data.profile !== "object") {
-          throw new Error("The OASIS profile response was invalid.");
-        }
-        if (active) setProfile(data.profile);
-      } catch (error) {
-        console.error("OASIS profile load failed:", error);
-        if (active) {
-          setLoadError(
-            error instanceof Error
-              ? error.message
-              : "Couldn't load your OASIS profile.",
-          );
-        }
-      }
-    }
-
-    loadProfile();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   function updateField(event) {
     const { name, value } = event.currentTarget;
@@ -240,11 +215,7 @@ export default function OasisProfile() {
         </aside>
       )}
 
-      {loadError ? (
-        <p className="oasis-profile-feedback is-error" role="alert">
-          {loadError}
-        </p>
-      ) : !profile ? (
+      {!profile ? (
         <p className="oasis-profile-feedback" role="status">
           Loading your profile...
         </p>
@@ -258,6 +229,31 @@ export default function OasisProfile() {
                 </div>
                 <div className="oasis-profile-fields">
                   {group.fields.map((name) => {
+                    if (name === "email") {
+                      return (
+                        <div className="oasis-profile-email" key={name}>
+                          <div className="oasis-profile-field">
+                            <span id="oasis-email-label">Email</span>
+                            <input
+                              id="oasis-email"
+                              type="email"
+                              autoComplete="email"
+                              aria-labelledby="oasis-email-label"
+                              value={participant.email ?? ""}
+                              readOnly
+                              tabIndex={-1}
+                            />
+                          </div>
+                          <a
+                            className="oasis-profile-email-link"
+                            href={portalSettingsHref}
+                          >
+                            Change your email on the portal
+                          </a>
+                        </div>
+                      );
+                    }
+
                     if (textFields[name]) {
                       const field = textFields[name];
                       return (
@@ -357,14 +353,21 @@ export default function OasisProfile() {
             {feedback && (
               <p
                 className={`oasis-profile-feedback ${
-                  feedback === "Profile changes saved." ? "is-success" : "is-error"
+                  feedback === "Profile changes saved."
+                    ? "is-success"
+                    : "is-error"
                 }`}
-                role={feedback === "Profile changes saved." ? "status" : "alert"}
+                role={
+                  feedback === "Profile changes saved." ? "status" : "alert"
+                }
               >
                 {feedback}
               </p>
             )}
-            <button className="oasis-submit oasis-profile-submit" disabled={saving}>
+            <button
+              className="oasis-submit oasis-profile-submit"
+              disabled={saving}
+            >
               {saving ? "Saving..." : "Save profile"}
             </button>
           </form>
@@ -372,13 +375,11 @@ export default function OasisProfile() {
           <section className="oasis-profile-section oasis-profile-resume">
             <div className="oasis-profile-section-heading">
               <h2>Resume</h2>
-              <p>Upload or replace your resume. PDF, DOC, or DOCX, up to 4 MB.</p>
-            </div>
-            {profile.resume?.name && (
-              <p className="oasis-profile-current-resume">
-                Current resume: <strong>{profile.resume.name}</strong>
+              <p>
+                Upload or replace your resume (PDF, DOC, or DOCX). To avoid
+                upload issues, keep resumes at or below 3.25 MB.
               </p>
-            )}
+            </div>
             <form
               className="oasis-profile-resume-form"
               onChange={(event) =>
@@ -386,15 +387,18 @@ export default function OasisProfile() {
               }
               onSubmit={uploadResume}
             >
-              <label className="oasis-profile-field" htmlFor="oasis-resume">
-                <span>Choose a resume file</span>
-                <input
-                  id="oasis-resume"
-                  name="resume"
-                  type="file"
-                  accept=".pdf,.doc,.docx"
-                />
-              </label>
+              <FieldRenderer
+                portal
+                showLabel={false}
+                showRequirement={false}
+                showHelpText={false}
+                field={{
+                  ...resumeField,
+                  id: "oasis-resume",
+                  requirement: "optional",
+                  existingFileName: profile.resume?.name,
+                }}
+              />
               {resumeFeedback && (
                 <p
                   className={`oasis-profile-feedback ${
@@ -402,7 +406,9 @@ export default function OasisProfile() {
                       ? "is-success"
                       : "is-error"
                   }`}
-                  role={resumeFeedback === "Resume uploaded." ? "status" : "alert"}
+                  role={
+                    resumeFeedback === "Resume uploaded." ? "status" : "alert"
+                  }
                 >
                   {resumeFeedback}
                 </p>

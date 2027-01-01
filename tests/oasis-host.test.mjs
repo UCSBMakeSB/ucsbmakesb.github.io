@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  getMainSiteHref,
   getOasisPath,
   isOasisHost,
   isProductionOasisHost,
@@ -19,5 +20,20 @@ describe("OASIS host routing", () => {
     assert.equal(getOasisPath("/team", "oasis.localhost:3000"), "/team");
     assert.equal(getOasisPath("/", "localhost:3000"), "/oasis");
     assert.equal(getOasisPath("/team", "localhost:3000"), "/oasis/team");
+  });
+
+  it("links from OASIS to the main host for account settings", () => {
+    assert.equal(
+      getMainSiteHref("/portal/settings", "oasis.makesb.org"),
+      "https://makesb.org/portal/settings",
+    );
+    assert.equal(
+      getMainSiteHref("/portal/settings", "oasis.localhost:3000"),
+      "http://localhost:3000/portal/settings",
+    );
+    assert.equal(
+      getMainSiteHref("/portal/settings", "localhost:3000"),
+      "/portal/settings",
+    );
   });
 });

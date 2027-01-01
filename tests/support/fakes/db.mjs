@@ -14,6 +14,7 @@ export const db = {
     deadlines: [],
     participants: [],
     teams: [],
+    team_codes: [],
     waitlist: [],
     reviewers: [],
   },
@@ -47,6 +48,7 @@ export function resetDb() {
   });
   db.tables.participants.length = 0;
   db.tables.teams.length = 0;
+  db.tables.team_codes.length = 0;
   db.tables.waitlist.length = 0;
   db.tables.reviewers.length = 0;
   db.storage.clear();
@@ -227,6 +229,11 @@ function violatesUnique(table, candidate, ignoreRow) {
     if (table === "participants") {
       if (row.id === candidate.id) return true;
       if (candidate.user_id && row.user_id === candidate.user_id) return true;
+    }
+    if (table === "teams" && row.id === candidate.id) return true;
+    if (table === "team_codes") {
+      if (row.team_id === candidate.team_id) return true;
+      if (row.team_code === candidate.team_code) return true;
     }
     return false;
   });
@@ -486,6 +493,83 @@ function storageBucket(bucket) {
 export function createAdminClient() {
   return {
     from: (table) => new Query(table),
+    async rpc(functionName, args = {}) {
+      db.queries.push({ table: functionName, op: "rpc" });
+      const failure = takeFailure(`${functionName}.rpc`);
+      if (failure) return { data: null, error: failure };
+      if (functionName !== "leave_oasis_team") {
+        return {
+          data: null,
+          error: { message: `Unsupported RPC: ${functionName}` },
+        };
+      }
+
+      const participant = db.tables.participants.find(
+        (row) => row.id === args.p_participant_id,
+      );
+      if (!participant?.team_id) {
+        return { data: { error: "not_on_team" }, error: null };
+      }
+
+      const team = db.tables.teams.find(
+        (row) => row.id === participant.team_id,
+      );
+      if (!team) {
+        return { data: { error: "team_not_found" }, error: null };
+      }
+      if (team.name !== args.p_team_name) {
+        return { data: { error: "team_name_mismatch" }, error: null };
+      }
+
+      const members = db.tables.participants.filter(
+        (row) => row.team_id === team.id,
+      );
+      if (!members.length) {
+        return { data: { error: "not_on_team" }, error: null };
+      }
+      if (members.length === 1) {
+        participant.team_id = null;
+        db.tables.teams.splice(db.tables.teams.indexOf(team), 1);
+        for (let index = db.tables.team_codes.length - 1; index >= 0; index -= 1) {
+          if (db.tables.team_codes[index].team_id === team.id) {
+            db.tables.team_codes.splice(index, 1);
+          }
+        }
+        return {
+          data: { status: "disbanded", teamName: team.name },
+          error: null,
+        };
+      }
+      if (!members.some((row) => row.id === participant.id)) {
+        return { data: { error: "membership_changed" }, error: null };
+      }
+
+      let newCreatorId = null;
+      if (team.creator_id === participant.id) {
+        const candidates = members.filter(
+          (row) => row.id !== participant.id,
+        );
+        if (!candidates.length) {
+          return {
+            data: { error: "replacement_creator_not_found" },
+            error: null,
+          };
+        }
+        newCreatorId =
+          candidates[Math.floor(Math.random() * candidates.length)].id;
+        team.creator_id = newCreatorId;
+      }
+
+      participant.team_id = null;
+      return {
+        data: {
+          status: "left",
+          teamName: team.name,
+          newCreatorId,
+        },
+        error: null,
+      };
+    },
     storage: { from: storageBucket },
     auth: {
       async getUser(token) {

@@ -6,33 +6,40 @@ import {
   getCurrentOasisParticipant,
   getOasisPath,
 } from "../../../lib/oasis-data";
+import { getMainSiteHref } from "../../../lib/oasis-host";
 
 export default async function OasisLayout({ children }) {
-  const initialParticipant = await getCurrentOasisParticipant();
+  const { profile: initialProfile, ...initialParticipant } =
+    await getCurrentOasisParticipant();
   const requestHeaders = await headers();
-  const teamHref = getOasisPath("/team", requestHeaders.get("host"));
+  const hostname = requestHeaders.get("host");
+  const teamHref = getOasisPath("/team", hostname);
+  const portalSettingsHref = getMainSiteHref("/portal/settings", hostname);
   const pages = [
     {
       title: "Dashboard",
-      href: getOasisPath("/", requestHeaders.get("host")),
+      href: getOasisPath("/", hostname),
+    },
+    {
+      title: "Profile",
+      href: getOasisPath("/profile", hostname),
     },
     {
       title: "Team",
       href: teamHref,
     },
-    {
-      title: "Profile",
-      href: getOasisPath("/profile", requestHeaders.get("host")),
-    },
   ];
 
   return (
-    <OasisParticipantProvider initialParticipant={initialParticipant}>
+    <OasisParticipantProvider
+      initialParticipant={initialParticipant}
+      initialProfile={initialProfile}
+      portalSettingsHref={portalSettingsHref}
+    >
       <div className="oasis-dashboard-layout">
         <div className="oasis-sidebar-stack">
           <OasisSidebar
             pages={pages}
-            participant={initialParticipant}
             teamHref={teamHref}
           />
           <OasisSignOutButton />

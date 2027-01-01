@@ -12,7 +12,6 @@
   min-height: 100svh;
   color: var(--oasis-ink);
   background: var(--oasis-bg);
-  cursor: auto;
 }
 
 .oasis-page {
@@ -187,7 +186,6 @@
   font-family: var(--mono);
   font-size: 0.72rem;
   text-transform: uppercase;
-  cursor: pointer;
 }
 
 .oasis-sign-out:hover:not(:disabled) {
@@ -202,7 +200,6 @@
 }
 
 .oasis-sign-out:disabled {
-  cursor: wait;
   opacity: 0.7;
 }
 
@@ -222,7 +219,22 @@
   border: 1px solid var(--oasis-border);
 }
 
-.oasis-home h1 {
+.oasis-page-transition {
+  animation: oasis-page-fade 260ms ease both;
+}
+
+@keyframes oasis-page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.oasis-home h1,
+.oasis-profile h1,
+.oasis-team h1 {
   margin: 0;
   color: var(--oasis-ink);
   font-family: var(--serif);
@@ -288,7 +300,8 @@
 
 .oasis-field input:focus-visible {
   border-color: var(--oasis-blue-deep);
-  outline: 3px solid color-mix(in srgb, var(--oasis-blue-light) 45%, transparent);
+  outline: 3px solid
+    color-mix(in srgb, var(--oasis-blue-light) 45%, transparent);
   outline-offset: 2px;
 }
 
@@ -302,7 +315,6 @@
   font-family: var(--mono);
   font-size: 0.8rem;
   text-transform: uppercase;
-  cursor: pointer;
   transition:
     background-color 160ms ease,
     border-color 160ms ease,
@@ -322,7 +334,6 @@
 }
 
 .oasis-submit:disabled {
-  cursor: wait;
   opacity: 0.7;
 }
 
@@ -430,6 +441,37 @@
   font-weight: 600;
 }
 
+.oasis-profile-email {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  align-content: start;
+}
+
+.oasis-profile-email-link {
+  justify-self: start;
+  color: var(--oasis-blue-deep);
+  font-size: 0.8rem;
+  text-underline-offset: 3px;
+}
+
+.oasis-profile-email-link:hover {
+  color: var(--oasis-ink);
+}
+
+.oasis-profile-email-link:focus-visible {
+  outline: 3px solid var(--oasis-blue-mid);
+  outline-offset: 2px;
+}
+
+.oasis-profile-email input {
+  color: color-mix(in srgb, var(--oasis-ink) 65%, #fff);
+  background: color-mix(in srgb, var(--oasis-border) 38%, #fff);
+  border-color: #b9c3ce;
+  caret-color: transparent;
+  pointer-events: none;
+}
+
 .oasis-profile-field input,
 .oasis-profile-field select,
 .oasis-profile .portal-field-input {
@@ -475,19 +517,49 @@
   border-top-color: var(--oasis-border);
 }
 
-.oasis-profile-current-resume {
-  overflow-wrap: anywhere;
-}
-
 .oasis-profile-resume-form {
   max-width: 560px;
 }
 
-.oasis-profile-resume-form input[type="file"] {
-  min-height: auto;
-  padding: 10px;
-  border: 1px solid #8795a7;
-  background: #fff;
+.oasis-profile .portal-field > small {
+  color: var(--oasis-panel);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.oasis-profile .application-file-button {
+  display: inline-flex;
+  width: min(100%, 32rem);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px;
+  color: #fff;
+  background: var(--oasis-blue-deep);
+  border: 2px solid var(--oasis-blue-deep);
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.oasis-profile .application-file-button:hover {
+  background: var(--oasis-ink);
+  border-color: var(--oasis-ink);
+  transform: translateY(-1px);
+}
+
+.oasis-profile .application-file-button:focus-within {
+  outline: 3px solid var(--oasis-sun);
+  outline-offset: 3px;
 }
 
 .oasis-profile-submit {
@@ -500,7 +572,6 @@
 }
 
 .oasis-profile-submit:disabled {
-  cursor: wait;
   opacity: 0.7;
 }
 
@@ -522,9 +593,373 @@
   border: 1px solid var(--oasis-blue-deep);
 }
 
+.oasis-team {
+  width: min(100%, 900px);
+}
+
+.oasis-team-intro {
+  max-width: 60ch;
+  margin: 16px 0 28px;
+}
+
+.oasis-team-actions {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  min-height: 180px;
+  transition: min-height 260ms ease;
+}
+
+.oasis-team-actions.is-expanded {
+  min-height: 260px;
+}
+
+.oasis-team-choice {
+  display: flex;
+  min-width: 0;
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  color: var(--oasis-ink);
+  background: color-mix(in srgb, var(--oasis-blue-pale) 32%, #fff);
+  border: 1px solid var(--oasis-border);
+  font-family: var(--mono);
+  font-size: clamp(0.9rem, 2vw, 1.1rem);
+  text-align: center;
+  transition:
+    min-height 260ms ease,
+    opacity 220ms ease,
+    transform 260ms ease,
+    background-color 180ms ease;
+}
+
+.oasis-team-choice:hover,
+.oasis-team-choice.is-selected {
+  background: color-mix(in srgb, var(--oasis-blue-pale) 58%, #fff);
+}
+
+.oasis-team-choice:focus-visible,
+.oasis-team-cancel:focus-visible {
+  outline: 3px solid var(--oasis-blue-mid);
+  outline-offset: 3px;
+}
+
+.oasis-team-actions.is-expanded .oasis-team-choice {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 260px;
+}
+
+.oasis-team-choice.is-selected {
+  z-index: 1;
+  animation: oasis-team-choice-expand 260ms ease both;
+}
+
+.oasis-team-choice.is-hidden {
+  z-index: 0;
+  opacity: 0;
+  transform: scale(0.96);
+  visibility: hidden;
+}
+
+@keyframes oasis-team-choice-expand {
+  from {
+    transform: scale(0.92, 0.82);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.oasis-team-action-panel {
+  grid-column: 1 / -1;
+  padding: clamp(20px, 4vw, 32px);
+  background: #fff;
+  border: 1px solid var(--oasis-border);
+  animation: oasis-team-panel-in 220ms ease both;
+}
+
+.oasis-team-action-panel h2,
+.oasis-team-current-name {
+  margin: 0;
+  color: var(--oasis-ink);
+  font-family: var(--serif);
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  font-weight: 400;
+}
+
+.oasis-team-action-panel > p {
+  margin: 10px 0 22px;
+  color: var(--oasis-panel);
+  line-height: 1.55;
+}
+
+@keyframes oasis-team-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.oasis-team-form {
+  display: grid;
+  gap: 18px;
+}
+
+.oasis-team-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.oasis-team-cancel {
+  min-height: 46px;
+  padding: 10px 14px;
+  color: var(--oasis-ink);
+  background: transparent;
+  border: 1px solid var(--oasis-border);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.oasis-team-cancel:disabled {
+  opacity: 0.65;
+}
+
+.oasis-team-danger {
+  min-height: 46px;
+  padding: 10px 16px;
+  color: #fff;
+  background: #b42318;
+  border: 1px solid #b42318;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.oasis-team-danger:hover:not(:disabled) {
+  background: #8e1b14;
+  border-color: #8e1b14;
+}
+
+.oasis-team-danger:focus-visible {
+  outline: 3px solid var(--oasis-coral);
+  outline-offset: 3px;
+}
+
+.oasis-team-danger:disabled {
+  color: #f4f4f4;
+  background: #929292;
+  border-color: #929292;
+}
+
+.oasis-team-modal {
+  width: min(560px, calc(100% - 32px));
+  max-width: 560px;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(22px, 5vw, 36px);
+  color: var(--oasis-ink);
+  background: #fff;
+  border: 1px solid var(--oasis-border);
+  box-shadow: 0 24px 70px rgb(11 25 48 / 24%);
+  overflow: auto;
+}
+
+.oasis-team-modal::backdrop {
+  background: rgb(11 25 48 / 62%);
+}
+
+.oasis-team-modal-content {
+  display: grid;
+  gap: 18px;
+}
+
+.oasis-team-modal-content h2 {
+  margin: 0;
+  color: var(--oasis-ink);
+  font-family: var(--serif);
+  font-size: clamp(1.7rem, 5vw, 2.3rem);
+  font-weight: 400;
+}
+
+.oasis-team-modal-content > p {
+  margin: 0;
+  color: var(--oasis-panel);
+  line-height: 1.55;
+}
+
+.oasis-team-code-fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(6px, 1.6vw, 12px);
+  max-width: 520px;
+}
+
+.oasis-team-code-fields input {
+  width: 100%;
+  min-width: 0;
+  height: clamp(54px, 10vw, 72px);
+  padding: 4px;
+  color: var(--oasis-ink);
+  background: #fff;
+  border: 1px solid #8795a7;
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: clamp(1.4rem, 5vw, 2.1rem);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.oasis-team-code-fields input:focus-visible {
+  outline: 3px solid var(--oasis-blue-mid);
+  outline-offset: 2px;
+}
+
+.oasis-team-confirmation {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--oasis-border);
+}
+
+.oasis-team-confirmation > p {
+  margin: 0;
+  color: var(--oasis-ink);
+  line-height: 1.55;
+}
+
+.oasis-team-name-highlight {
+  color: var(--oasis-blue-deep);
+  font-family: var(--serif);
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.oasis-team-members {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oasis-team-member {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--oasis-blue-pale) 24%, #fff);
+  border: 1px solid var(--oasis-border);
+}
+
+.oasis-team-member-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  color: var(--oasis-bg);
+  background: var(--oasis-ink);
+  border-radius: 50%;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.oasis-team-member-details {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.oasis-team-member-details strong {
+  color: var(--oasis-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.oasis-team-member-details small {
+  color: var(--oasis-panel);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.oasis-team-current {
+  display: grid;
+  gap: 20px;
+  max-width: 680px;
+  margin-top: 28px;
+}
+
+.oasis-team-current-name {
+  margin-bottom: -12px;
+}
+
+.oasis-team-success {
+  margin: 0;
+  color: var(--oasis-ink);
+  line-height: 1.6;
+}
+
+.oasis-team-code {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 14px clamp(18px, 5vw, 32px);
+  color: var(--oasis-ink);
+  background: color-mix(in srgb, var(--oasis-blue-pale) 32%, #fff);
+  border: 1px solid var(--oasis-border);
+  font-family: var(--mono);
+  font-size: clamp(1.8rem, 8vw, 3.2rem);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.oasis-team-share-code,
+.oasis-team-regenerate,
+.oasis-team-no-members {
+  margin: 0;
+  color: var(--oasis-panel);
+  line-height: 1.55;
+}
+
+.oasis-team-regenerate {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .oasis-page-transition {
+    animation: none;
+  }
+
   .oasis-submit {
     transition: none;
+  }
+
+  .oasis-team-actions,
+  .oasis-team-choice {
+    transition: none;
+  }
+
+  .oasis-team-choice.is-selected,
+  .oasis-team-action-panel {
+    animation: none;
   }
 }
 

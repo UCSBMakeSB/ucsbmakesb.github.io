@@ -298,7 +298,13 @@ export const formFields = [
         : "primary",
 }));
 
-export default function FieldRenderer({ field, portal = false }) {
+export default function FieldRenderer({
+  field,
+  portal = false,
+  showLabel = true,
+  showRequirement = true,
+  showHelpText = true,
+}) {
   const requirement = field.requirement ?? "required";
   const required = requirement === "required";
   const requirementText =
@@ -311,6 +317,7 @@ export default function FieldRenderer({ field, portal = false }) {
           : "This question is purely for fun, and won't impact your application!";
 
   function RequirementText() {
+    if (!showRequirement) return null;
     return (
       <small className="application-field-requirement">{requirementText}</small>
     );
@@ -459,20 +466,24 @@ export default function FieldRenderer({ field, portal = false }) {
               : "application-form-field application-resume"
           }
         >
-          <span id={field.labelId ?? `${field.id}-label`}>{field.label}</span>
+          {showLabel && (
+            <span id={field.labelId ?? `${field.id}-label`}>
+              {field.label}
+            </span>
+          )}
           <RequirementText />
           <FileUploadField
             id={field.id}
             name={field.name}
             accept={field.accept}
             required={required && !field.existingFileName}
-            ariaLabelledby={field.ariaLabelledby}
+            ariaLabelledby={showLabel ? field.ariaLabelledby : undefined}
             existingFileName={field.existingFileName}
           />
           {field.existingFileName && (
             <small>Current file: {field.existingFileName}</small>
           )}
-          <small>{field.helpText}</small>
+          {showHelpText && field.helpText && <small>{field.helpText}</small>}
         </div>
       );
     default:
